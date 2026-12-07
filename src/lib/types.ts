@@ -193,3 +193,23 @@ export interface DeveloperProfile {
   pastIntegrations: string[]; // catalog slugs
   simulated: boolean;
 }
+
+/** Structured answer from Composio Agent when it does (or helps with) one guide step. */
+export interface StepResult {
+  stepId?: string;
+  headline: string; // the answer in one line, e.g. "Use gmail.readonly + gmail.send"
+  scopes?: string[]; // final scope list when the step is about scopes; applied to the scope mapper
+  outputs: { label: string; value: string }[]; // copy-ready artifacts (justification text, manifest, config)
+  choices: { question: string; options: { label: string; effect: string }[] }[]; // only for facts the app doesn't know
+  youDo: string[]; // 1–3 actions only the developer can take
+  details?: string; // optional markdown, shown collapsed
+}
+
+/** What the page already knows, sent with every agent request so it never re-asks. */
+export interface AssistContext {
+  intent?: string;
+  audience?: string;
+  selectedScopes?: string[];
+  section?: string;
+  stepId?: string;
+}

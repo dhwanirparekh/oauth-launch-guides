@@ -1,15 +1,14 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import type { Capability, GlanceLine, Guide, Step } from "@/lib/types";
+import type { AssistContext, Capability, GlanceLine, Guide, Step } from "@/lib/types";
 import { CONCEPTS } from "@/lib/types";
 import { useProfile, LEVEL_LABEL } from "@/lib/profile";
 import { termFor, appName } from "@/lib/terms";
 import { encodeGuide, guideToMarkdown } from "@/lib/share";
 import { AppIcon, DifficultyMeter, KindBadge, OwnerBadge, ReqBadge, Section, SensBadge } from "./ui";
-import { AgentChat } from "./AgentChat";
+import { AgentChat, type AgentRequest } from "./AgentChat";
 
-const STAGES: Step["stage"][] = ["prepare", "register", "configure", "authorize", "test", "launch"];
 const STAGE_LABEL: Record<Step["stage"], string> = {
   prepare: "Prepare",
   register: "Register the app",
@@ -53,10 +52,12 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const [selected, setSelected] = useState<string[]>([]);
   const [copied, setCopied] = useState<string | null>(null);
   const [showTips, setShowTips] = useState(false);
-  const [mode] = useState<"all" | "focus">("focus"); // one section at a time
   const scroller = useRef<HTMLDivElement>(null);
   const [focus, setFocus] = useState("readiness");
-  const [visible, setVisible] = useState("readiness");
+  const [lastFlow, setLastFlow] = useState("readiness");
+  const [chatRequest, setChatRequest] = useState<{ n: number; step: Step; kind: "do" | "walk" } | undefined>();
+  const [audience, setAudience] = useState("");
+  useEffect(() => setAudience(new URLSearchParams(window.location.search).get("audience") || localStorage.getItem("olg.audience") || ""), []);
 
   useEffect(() => {
     try {
@@ -74,6 +75,17 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     setDone(next);
     localStorage.setItem(progressKey, JSON.stringify(next));
   };
+
+  const markDone = (id: string) => { if (!done.includes(id)) toggleDone(id); };
+  // The step that embeds the scope mapper (e.g. Gmail's "Confirm the Gmail scopes for your use case").
+  const scopeStep = guide.steps.find((st) => /scope mapper|\bmapper\b/i.test(st.detail) || /scopes for your use case/i.test(st.title));
+  // Select every capability whose scopes are all in the agent's list, then bring the scope mapper on screen.
+  const applyScopes = (list: string[]) => {
+    const want = new Set(list);
+    setSelected(guide.capabilities.filter((c) => c.scopes.length && c.scopes.every((sc) => want.has(sc))).map((c) => c.id));
+    jump(scopeStep ? `step:${scopeStep.id}` : "scopes");
+  };
+  const showStep = (st: Step) => jump(`step:${st.id}`);
 
   const required = guide.steps.filter((s) => s.requirement !== "optional");
   const nextStep = guide.steps.find((s) => s.requirement !== "optional" && !done.includes(s.id));
@@ -108,63 +120,70 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   };
 
   const r = guide.readiness;
-  const toc = [
-    ["readiness", "Readiness"],
-    ["scopes", "Scopes from your use case"],
-    ["terms", "Terminology"],
+  const help = ([
+    ["scopes", "Scope mapper"],
     ["prereqs", "Prerequisites"],
-    ["steps", "Steps"],
-    ["approvals", "Approvals"],
+    ["terms", "Terminology"],
+    ["approvals", "Reviews and approvals"],
     ["rejections", "Avoid rejection"],
     ["troubleshooting", "Troubleshooting"],
     ["alternatives", "Alternatives"],
-    ["handoff", "Composio Agent vs you"],
     ["evidence", "Sources"],
-  ];
-
-  useEffect(() => {
-    if (mode !== "all") return;
-    const obs = new IntersectionObserver(
-      (entries) => {
-        const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-        if (top) setVisible(top.target.id);
-      },
-      { rootMargin: "0px 0px -70% 0px" },
-    );
-    toc.forEach(([id]) => { const el = document.getElementById(id); if (el) obs.observe(el); });
-    return () => obs.disconnect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, guide.id]);
-
-  const sectionIds = toc.map(([id]) => id).filter((id) =>
-    id === "rejections" ? guide.rejectionRisks.length > 0 : id === "alternatives" ? guide.alternatives.length > 0 : true);
-  const show = (id: string) => mode === "all" || focus === id;
-  const fi = sectionIds.indexOf(focus);
+  ] as const).filter(([id]) => (id === "rejections" ? guide.rejectionRisks.length > 0 : id === "alternatives" ? guide.alternatives.length > 0 : true));
+  // The numbered flow: an overview, then each setup step on its own page.
+  const flow = ["readiness", ...guide.steps.map((st) => `step:${st.id}`)];
+  const fi = flow.indexOf(focus);
+  const inFlow = fi >= 0;
+  const focusStep = focus.startsWith("step:") ? guide.steps.find((st) => `step:${st.id}` === focus) : undefined;
+  const flowLabel = (id: string) => (id === "readiness" ? "Overview" : `Step ${flow.indexOf(id)}`);
+  const show = (id: string) => focus === id;
   const jump = (id: string) => {
-    if (mode === "focus") { setFocus(id); scroller.current?.scrollTo({ top: 0 }); }
-    else document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setFocus(id);
+    if (flow.includes(id)) setLastFlow(id);
+    scroller.current?.scrollTo({ top: 0 });
   };
+  const askAgent = (step: Step, kind: "do" | "walk") => setChatRequest((p) => ({ n: (p?.n ?? 0) + 1, step, kind }));
 
   return (
     <div className="flex">
       {/* Left: section navigation */}
-      <nav className="hidden lg:flex flex-col w-[210px] shrink-0 sticky top-0 h-screen border-r border-line px-3 py-6 gap-4">
-        <div className="flex flex-col gap-0.5">
-          {toc.filter(([id]) => sectionIds.includes(id)).map(([id, label], i) => {
-            const active = (mode === "focus" ? focus : visible) === id;
-            return (
+      <nav className="hidden lg:flex flex-col w-[230px] shrink-0 sticky top-0 h-screen overflow-y-auto border-r border-line px-3 py-6 gap-5">
+        <button onClick={() => jump("readiness")}
+          className={`text-left text-[13px] px-2.5 py-1.5 rounded-md border-l-2 ${focus === "readiness" ? "border-accent bg-raised text-fg" : "border-transparent text-muted hover:text-fg"}`}>
+          Overview
+        </button>
+        <div>
+          <div className="label px-2.5 mb-1.5">Setup steps</div>
+          <div className="flex flex-col gap-0.5">
+            {guide.steps.map((st, i) => {
+              const active = focus === `step:${st.id}`;
+              const isDone = done.includes(st.id);
+              return (
+                <button key={st.id} onClick={() => jump(`step:${st.id}`)}
+                  className={`flex items-start gap-2 text-left text-[13px] px-2.5 py-1.5 rounded-md border-l-2 ${active ? "border-accent bg-raised text-fg" : "border-transparent text-muted hover:text-fg"}`}>
+                  <span className={`mt-[1px] w-[18px] h-[18px] shrink-0 rounded-full grid place-items-center text-[10px] font-mono ${isDone ? "bg-ok text-bg" : "border border-line-strong"}`}>{isDone ? "✓" : i + 1}</span>
+                  <span className={`leading-snug ${st.requirement === "optional" ? "italic" : ""}`}>{st.title}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div>
+          <div className="label px-2.5 mb-1.5">Need more help?</div>
+          <div className="flex flex-col">
+            {help.map(([id, label]) => (
               <button key={id} onClick={() => jump(id)}
-                className={`text-left text-[13px] px-2.5 py-1.5 rounded-md border-l-2 ${active ? "border-accent bg-raised text-fg" : "border-transparent text-muted hover:text-fg"}`}>
-                <span className="text-faint font-mono text-[11px] mr-2">{String(i + 1).padStart(2, "0")}</span>{label}
+                className={`text-left text-[12.5px] px-2.5 py-1 rounded-md ${focus === id ? "bg-raised text-fg" : "text-muted hover:text-fg"}`}>
+                {label}
               </button>
-            );
-          })}
+            ))}
+          </div>
         </div>
       </nav>
 
-      <div className={`flex-1 min-w-0 px-6 lg:px-10 max-w-[880px] ${mode === "focus" ? "h-screen flex flex-col pt-6 pb-4" : "py-8"}`}>
+      <div className="flex-1 min-w-0 px-6 lg:px-10 max-w-[880px] h-screen flex flex-col pt-6 pb-4">
         {/* Identity */}
-        <div className={mode === "focus" ? "shrink-0 mb-4" : "mb-8"}>
+        <div className="shrink-0 mb-4">
           <div className="flex items-center gap-3 mb-2">
             <AppIcon domain={guide.website?.replace(/^https?:\/\//, "")} name={guide.provider} size={28} />
             <h1 className="text-[24px] font-semibold tracking-tight flex-1 min-w-0">{guide.provider} · {guide.product}</h1>
@@ -177,14 +196,13 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             <span className="chip bg-raised text-muted">researched {guide.lastResearched}</span>
             <span className="chip bg-raised text-muted">OAuth: {guide.oauthSupport}</span>
           </div>
-          {mode === "all" && <p className="text-[15px] leading-relaxed text-fg/90">{guide.summary}</p>}
         </div>
 
-        <div ref={scroller} className={mode === "focus" ? "flex-1 min-h-0 overflow-y-auto -mx-2 px-2 pb-6" : ""}>
-        {mode === "focus" && focus === "readiness" && <p className="text-[15px] leading-relaxed text-fg/90 mb-8">{guide.summary}</p>}
+        <div ref={scroller} className="flex-1 min-h-0 overflow-y-auto -mx-2 px-2 pb-6">
+        {focus === "readiness" && <p className="text-[15px] leading-relaxed text-fg/90 mb-8">{guide.summary}</p>}
 
         {/* Compact at-a-glance for smaller screens */}
-        {(mode === "all" || focus === "readiness") && <div className="xl:hidden mb-8">{glance()}</div>}
+        {focus === "readiness" && <div className="xl:hidden mb-8">{glance()}</div>}
 
         <div className="flex flex-col gap-10">
           {/* Readiness */}
@@ -217,48 +235,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           </Section>)}
 
           {/* Scope mapper */}
-          {show("scopes") && (<Section id="scopes" kicker="Intent → scopes" title="What will your app do with it?">
-            <p className="text-muted text-[13px] mb-3">
-              Pick what your agent needs to do. We'll work out the minimum scopes and what review they trigger.
-              {intent && <> Pre-selected from your description: <em className="text-fg">“{intent}”</em>.</>}
-            </p>
-            <div className="card divide-y divide-line">
-              {guide.capabilities.map((c) => (
-                <label key={c.id} className="flex items-start gap-3 p-3 cursor-pointer hover:bg-raised">
-                  <input type="checkbox" className="mt-1 accent-[var(--accent)]" checked={selected.includes(c.id)}
-                    onChange={() => setSelected((s) => (s.includes(c.id) ? s.filter((x) => x !== c.id) : [...s, c.id]))} />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">{c.action}</span>
-                      <SensBadge s={c.sensitivity} />
-                    </div>
-                    <div className="text-[12px] text-muted mt-0.5">{c.approvalImpact}<EvRefs ids={c.evidence} guide={guide} /></div>
-                  </div>
-                  <div className="hidden sm:flex flex-col items-end gap-1 max-w-[45%]">
-                    {c.scopes.map((s) => <span key={s} className="chip bg-raised text-muted truncate max-w-full">{s}</span>)}
-                  </div>
-                </label>
-              ))}
-            </div>
-            <div className="card p-4 mt-3">
-              {chosen.length ? (
-                <>
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="label">Request exactly these scopes</div>
-                    <button className="link text-[12px]" onClick={() => copy("scopes")}>{copied === "scopes" ? "Copied" : "Copy"}</button>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 mb-3">{scopes.map((s) => <span key={s} className="chip bg-accent-bg text-accent">{s}</span>)}</div>
-                  <p className="text-[13px]">
-                    Highest sensitivity: <SensBadge s={worst!} />{" "}
-                    {worst === "restricted" ? "This triggers the provider's strictest review. Check whether a narrower capability would do." : worst === "sensitive" ? "Expect a review before the public can authorize." : "No extra review from scopes alone."}
-                  </p>
-                </>
-              ) : (
-                <p className="text-muted text-[13px]">Select at least one capability.</p>
-              )}
-              {guide.scopesNote && <p className="text-[12px] text-muted mt-2">{guide.scopesNote}</p>}
-            </div>
-          </Section>)}
+          {show("scopes") && (<Section id="scopes" kicker="Intent → scopes" title="What will your app do with it?">{scopeMapper()}</Section>)}
 
           {/* Terminology */}
           {show("terms") && (<Section id="terms" kicker="Terminology bridge" title={`${guide.provider}'s words for things you already know`}>
@@ -307,59 +284,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           </Section>)}
 
           {/* Steps */}
-          {show("steps") && (<Section id="steps" kicker="Step by step" title="Setup and launch">
-            <div className="flex flex-col gap-6">
-              {STAGES.filter((st) => guide.steps.some((s) => s.stage === st)).map((st) => (
-                <div key={st}>
-                  <div className="label mb-2">{STAGE_LABEL[st]}</div>
-                  <div className="flex flex-col gap-2">
-                    {guide.steps.filter((s) => s.stage === st).map((s) => {
-                      const isDone = done.includes(s.id);
-                      const n = guide.steps.indexOf(s) + 1;
-                      return (
-                        <div key={s.id} id={`step-${s.id}`} className={`card p-4 scroll-mt-6 ${nextStep?.id === s.id ? "ring-1 ring-accent/50" : ""} ${isDone ? "opacity-60" : ""}`}>
-                          <div className="flex items-start gap-3">
-                            <button onClick={() => toggleDone(s.id)} aria-label="Mark step done"
-                              className={`mt-0.5 w-5 h-5 shrink-0 rounded border grid place-items-center text-[11px] ${isDone ? "bg-ok text-bg border-ok" : "border-line-strong text-faint hover:border-fg"}`}>
-                              {isDone ? "✓" : n}
-                            </button>
-                            <div className="flex-1 min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-medium text-[14px]">{s.title}</span>
-                                <ReqBadge req={s.requirement} />
-                                <OwnerBadge owner={s.owner} />
-                              </div>
-                              {s.condition && <div className="text-[12px] text-muted mt-0.5">Applies if: {s.condition}</div>}
-                              <p className="text-[13px] mt-2 leading-relaxed">{s.detail}<EvRefs ids={s.evidence} guide={guide} /></p>
-                              {s.uiLabels && s.uiLabels.length > 0 && (
-                                <div className="flex flex-wrap items-center gap-1 mt-2">
-                                  <span className="text-[11px] text-faint mr-1">Look for:</span>
-                                  {s.uiLabels.map((l) => <span key={l} className="chip border-line-strong text-fg">{l}</span>)}
-                                </div>
-                              )}
-                              <div className="text-[12px] mt-2"><span className="text-muted">Done when: </span>{s.expected}</div>
-                              {s.irreversible && <div className="text-[12px] mt-2 text-bad">⚠ Irreversible: {s.irreversible}</div>}
-                              {s.agentCan && <div className="text-[12px] mt-2 text-accent">✦ Agent can: {s.agentCan}</div>}
-                              {showTips && s.beginnerTip && <div className="text-[12px] mt-2 rounded bg-info-bg text-info px-2 py-1.5">New to this? {s.beginnerTip}</div>}
-                              <div className="flex flex-wrap gap-3 mt-2 text-[12px]">
-                                {s.url && <a className="link" href={s.url} target="_blank" rel="noreferrer">Open console ↗</a>}
-                                {s.dependsOn && s.dependsOn.length > 0 && (
-                                  <span className="text-faint">After: {s.dependsOn.map((d) => guide.steps.find((x) => x.id === d)?.title ?? d).join(", ")}</span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-            <p className="text-[12px] text-muted mt-3">
-              Configured isn't the same as authorized, and authorized isn't launched. Only a successful API call with a real user's token proves the connection works.
-            </p>
-          </Section>)}
+          {focusStep && stepPage(focusStep)}
 
           {/* Approvals */}
           {show("approvals") && (<Section id="approvals" kicker="Production readiness" title="Reviews and approvals">
@@ -435,20 +360,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           )}
 
           {/* Handoff */}
-          {show("handoff") && (<Section id="handoff" kicker="Human handoff" title="What Composio Agent does, and where you take over">
-            <div className="grid sm:grid-cols-2 gap-3">
-              <div className="card p-4">
-                <div className="label mb-2 !text-accent">✦ Composio Agent</div>
-                <ul className="text-[13px] space-y-1.5 list-disc pl-4">{guide.handoff.agent.map((x) => <li key={x}>{x}</li>)}</ul>
-              </div>
-              <div className="card p-4">
-                <div className="label mb-2 !text-warn">You</div>
-                <ul className="text-[13px] space-y-1.5 list-disc pl-4">{guide.handoff.developer.map((x) => <li key={x}>{x}</li>)}</ul>
-                <p className="text-[12px] text-muted mt-3">Composio Agent never signs in for you, handles MFA, accepts legal terms, or sees your secrets.</p>
-              </div>
-            </div>
-          </Section>)}
-
           {/* Evidence */}
           {show("evidence") && (<Section id="evidence" kicker="Evidence" title="Sources and open questions">
             {guide.openQuestions.length > 0 && (
@@ -475,17 +386,23 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           </Section>)}
         </div>
         </div>
-        {mode === "focus" && (
-          <div className="shrink-0 flex items-center gap-3 pt-3 border-t border-line">
-            <button className="btn btn-ghost w-[220px] justify-start truncate" disabled={fi <= 0} onClick={() => jump(sectionIds[fi - 1])}>
-              ← {fi > 0 ? toc.find(([id]) => id === sectionIds[fi - 1])?.[1] : "Previous"}
-            </button>
-            <span className="flex-1 text-center font-mono text-[12px] text-muted">{fi + 1} / {sectionIds.length}</span>
-            <button className="btn btn-primary w-[220px] justify-end truncate" disabled={fi >= sectionIds.length - 1} onClick={() => jump(sectionIds[fi + 1])}>
-              {fi < sectionIds.length - 1 ? toc.find(([id]) => id === sectionIds[fi + 1])?.[1] : "Last section"} →
-            </button>
-          </div>
-        )}
+        <div className="shrink-0 flex items-center gap-3 pt-3 border-t border-line">
+          {inFlow ? (
+            <>
+              <button className="btn btn-ghost w-[220px] justify-start truncate" disabled={fi <= 0} onClick={() => jump(flow[fi - 1])}>
+                ← {fi > 0 ? flowLabel(flow[fi - 1]) : "Previous"}
+              </button>
+              <span className="flex-1 text-center font-mono text-[12px] text-muted">
+                {focusStep ? `Step ${fi} of ${guide.steps.length}` : `${guide.steps.length} setup steps`}
+              </span>
+              <button className="btn btn-primary w-[220px] justify-end truncate" disabled={fi >= flow.length - 1} onClick={() => jump(flow[fi + 1])}>
+                {fi < flow.length - 1 ? (fi === 0 ? "Start step 1" : flowLabel(flow[fi + 1])) : "Last step"} →
+              </button>
+            </>
+          ) : (
+            <button className="btn btn-ghost" onClick={() => jump(lastFlow)}>← Back to {flowLabel(lastFlow).toLowerCase() === "overview" ? "overview" : flowLabel(lastFlow)}</button>
+          )}
+        </div>
       </div>
 
       {/* Right: at a glance */}
@@ -493,9 +410,105 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         {glance()}
       </aside>
 
-      <FloatingChat guide={guide} done={done} nextStep={nextStep} intent={intent} onDone={toggleDone} />
+      <FloatingChat guide={guide} done={done} onDone={markDone}
+        nextStep={focusStep && !done.includes(focusStep.id) ? focusStep : nextStep}
+        context={{ intent, audience, selectedScopes: scopes, section: focus, stepId: focusStep?.id }}
+        request={chatRequest} onShowStep={showStep} onApplyScopes={applyScopes} />
     </div>
   );
+
+  function scopeMapper() {
+    return (
+      <>
+            <p className="text-muted text-[13px] mb-3">
+              Pick what your agent needs to do. We'll work out the minimum scopes and what review they trigger.
+              {intent && <> Pre-selected from your description: <em className="text-fg">“{intent}”</em>.</>}
+            </p>
+            <div className="card divide-y divide-line">
+              {guide.capabilities.map((c) => (
+                <label key={c.id} className="flex items-start gap-3 p-3 cursor-pointer hover:bg-raised">
+                  <input type="checkbox" className="mt-1 accent-[var(--accent)]" checked={selected.includes(c.id)}
+                    onChange={() => setSelected((s) => (s.includes(c.id) ? s.filter((x) => x !== c.id) : [...s, c.id]))} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">{c.action}</span>
+                      <SensBadge s={c.sensitivity} />
+                    </div>
+                    <div className="text-[12px] text-muted mt-0.5">{c.approvalImpact}<EvRefs ids={c.evidence} guide={guide} /></div>
+                  </div>
+                  <div className="hidden sm:flex flex-col items-end gap-1 max-w-[45%]">
+                    {c.scopes.map((s) => <span key={s} className="chip bg-raised text-muted truncate max-w-full">{s}</span>)}
+                  </div>
+                </label>
+              ))}
+            </div>
+            <div className="card p-4 mt-3">
+              {chosen.length ? (
+                <>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="label">Request exactly these scopes</div>
+                    <button className="link text-[12px]" onClick={() => copy("scopes")}>{copied === "scopes" ? "Copied" : "Copy"}</button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 mb-3">{scopes.map((s) => <span key={s} className="chip bg-accent-bg text-accent">{s}</span>)}</div>
+                  <p className="text-[13px]">
+                    Highest sensitivity: <SensBadge s={worst!} />{" "}
+                    {worst === "restricted" ? "This triggers the provider's strictest review. Check whether a narrower capability would do." : worst === "sensitive" ? "Expect a review before the public can authorize." : "No extra review from scopes alone."}
+                  </p>
+                </>
+              ) : (
+                <p className="text-muted text-[13px]">Select at least one capability.</p>
+              )}
+              {guide.scopesNote && <p className="text-[12px] text-muted mt-2">{guide.scopesNote}</p>}
+            </div>
+      </>
+    );
+  }
+
+  function stepPage(s: Step) {
+    const isDone = done.includes(s.id);
+    const n = guide.steps.indexOf(s) + 1;
+    const agentDoable = s.owner !== "developer" && !!s.agentCan;
+    return (
+      <section id={`step-${s.id}`} className="flex flex-col gap-4">
+        <div>
+          <div className="label mb-1">Step {n} of {guide.steps.length} · {STAGE_LABEL[s.stage]}</div>
+          <h2 className="text-[20px] font-semibold tracking-tight">{s.title}</h2>
+          <div className="flex flex-wrap items-center gap-2 mt-2">
+            <OwnerBadge owner={s.owner} />
+            <ReqBadge req={s.requirement} />
+            {s.condition && <span className="text-[12px] text-muted">Applies if: {s.condition}</span>}
+          </div>
+        </div>
+        <p className="text-[14px] leading-relaxed">{s.detail}<EvRefs ids={s.evidence} guide={guide} /></p>
+        {s.uiLabels && s.uiLabels.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="text-[12px] text-faint mr-1">Look for:</span>
+            {s.uiLabels.map((l) => <span key={l} className="chip border-line-strong text-fg">{l}</span>)}
+          </div>
+        )}
+        {s.irreversible && <div className="rounded-lg border border-bad/30 bg-bad-bg p-3 text-[13px] text-bad">Can't be undone: {s.irreversible}</div>}
+        {showTips && s.beginnerTip && <div className="text-[13px] rounded-lg bg-info-bg text-info px-3 py-2">New to this? {s.beginnerTip}</div>}
+        <div className="card p-3 text-[13px] flex flex-col gap-1">
+          <div><span className="text-muted">Done when: </span>{s.expected}</div>
+          {s.dependsOn && s.dependsOn.length > 0 && (
+            <div className="text-muted">After: {s.dependsOn.map((d) => { const i = guide.steps.findIndex((x) => x.id === d); return i >= 0 ? `step ${i + 1}` : d; }).join(", ")}</div>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button onClick={() => toggleDone(s.id)} className={`btn ${isDone ? "btn-ghost text-ok" : "btn-ghost"}`}>{isDone ? "✓ Done" : "Mark done"}</button>
+          {s.url && <a className="btn btn-ghost" href={s.url} target="_blank" rel="noreferrer">Open console ↗</a>}
+          <span className="flex-1" />
+          {agentDoable ? (
+            <button className="btn btn-primary" onClick={() => askAgent(s, "do")}>✦ Let Composio Agent do it</button>
+          ) : (
+            <button className="btn btn-ghost" onClick={() => askAgent(s, "walk")}>✦ Walk me through it</button>
+          )}
+        </div>
+        {agentDoable && <p className="text-[12px] text-accent -mt-2 text-right">Composio Agent can: {s.agentCan}</p>}
+        {scopeStep?.id === s.id && <div className="mt-2">{scopeMapper()}</div>}
+      </section>
+    );
+  }
 
   function guideActions() {
     return (
@@ -534,7 +547,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           {nextStep ? (
             <>
               <div className="text-muted text-[12px] mb-0.5">Next action</div>
-              <button className="text-left font-medium hover:underline" onClick={() => { jump("steps"); setTimeout(() => document.getElementById(`step-${nextStep.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); }}>
+              <button className="text-left font-medium hover:underline" onClick={() => jump(`step:${nextStep.id}`)}>
                 {nextStep.title}
               </button>
               <div className="mt-1.5"><OwnerBadge owner={nextStep.owner} /></div>
@@ -553,11 +566,15 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   }
 }
 
-function FloatingChat({ guide, done, nextStep, intent, onDone }: { guide: Guide; done: string[]; nextStep?: Step; intent: string; onDone: (id: string) => void }) {
+function FloatingChat({ guide, done, nextStep, onDone, context, request, onShowStep, onApplyScopes }: {
+  guide: Guide; done: string[]; nextStep?: Step; onDone: (id: string) => void; context: AssistContext;
+  request?: { n: number; step: Step; kind: "do" | "walk" };
+  onShowStep: (s: Step) => void; onApplyScopes: (scopes: string[]) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [nudge, setNudge] = useState(false);
   const [dismissed, setDismissed] = useState<string | null>(null);
-  const [autoSend, setAutoSend] = useState<{ id: number; text: string } | undefined>();
+  const [autoSend, setAutoSend] = useState<AgentRequest | undefined>();
 
   // Pop up with the next step shortly after the guide opens, and again whenever the next step changes.
   useEffect(() => {
@@ -566,12 +583,21 @@ function FloatingChat({ guide, done, nextStep, intent, onDone }: { guide: Guide;
     return () => clearTimeout(t);
   }, [nextStep, dismissed]);
 
-  const ask = (text: string) => {
-    setAutoSend({ id: Date.now(), text });
+  const ask = (step: Step, kind: "do" | "walk") => {
+    onShowStep(step);
+    const req: Omit<AgentRequest, "id"> = kind === "do"
+      ? { mode: "step", stepId: step.id, display: `Do it: ${step.title}`, text: `Do step ${step.id} ("${step.title}") for me: ${step.agentCan ?? step.detail}` }
+      : { display: `Walk me through: ${step.title}`, text: `Walk me through step ${step.id} ("${step.title}"): exactly what to click, and the one thing most likely to go wrong.` };
+    setAutoSend((prev) => ({ id: (prev?.id ?? 0) + 1, ...req }));
     setNudge(false);
     setOpen(true);
   };
-  const useCase = intent ? ` My use case: ${intent}.` : "";
+  // Buttons on the step page ask through here too, so everything lands in one conversation.
+  const lastReq = useRef(0);
+  useEffect(() => {
+    if (request && request.n !== lastReq.current) { lastReq.current = request.n; ask(request.step, request.kind); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request]);
   const agentDoable = nextStep && nextStep.owner !== "developer" && nextStep.agentCan;
 
   // The suggested next step: shown as the pop-up nudge, and pinned at the top of the open chat.
@@ -580,20 +606,18 @@ function FloatingChat({ guide, done, nextStep, intent, onDone }: { guide: Guide;
     return (
       <>
         <div className="label mb-1.5">✦ Suggested next step</div>
-        <div className="flex items-start gap-2">
-          <div className="font-medium text-[14px] pr-4 flex-1">{nextStep.title}</div>
-          {compact && <OwnerBadge owner={nextStep.owner} />}
-        </div>
+        <div className="font-medium text-[14px] pr-4">{nextStep.title}</div>
+        {compact && <div className="mt-1.5"><OwnerBadge owner={nextStep.owner} /></div>}
         {!compact && <p className="text-muted mt-1 line-clamp-3">{nextStep.detail}</p>}
         {!compact && <div className="mt-2"><OwnerBadge owner={nextStep.owner} /></div>}
         {agentDoable && !compact && <p className="text-accent text-[12px] mt-2">I can: {nextStep.agentCan}</p>}
         <div className={`flex flex-wrap gap-2 ${compact ? "mt-2" : "mt-3"}`}>
           {agentDoable ? (
-            <button className={`btn btn-primary ${compact ? "!py-1 !text-[12px]" : ""}`} onClick={() => ask(`Do this step for me now: "${nextStep.title}". ${nextStep.agentCan}.${useCase} Give me the finished output, then tell me exactly what I need to confirm or do myself.`)}>
+            <button className={`btn btn-primary ${compact ? "!py-1 !text-[12px]" : ""}`} onClick={() => ask(nextStep, "do")}>
               Let Composio Agent do it
             </button>
           ) : (
-            <button className={`btn btn-primary ${compact ? "!py-1 !text-[12px]" : ""}`} onClick={() => ask(`Walk me through this step: "${nextStep.title}". What exactly do I click, and what should I watch out for?${useCase}`)}>
+            <button className={`btn btn-primary ${compact ? "!py-1 !text-[12px]" : ""}`} onClick={() => ask(nextStep, "walk")}>
               Walk me through it
             </button>
           )}
@@ -609,7 +633,7 @@ function FloatingChat({ guide, done, nextStep, intent, onDone }: { guide: Guide;
       {/* Keep the chat mounted so the conversation survives minimizing. */}
       <div className={`${open ? "flex" : "hidden"} fixed z-30 inset-0 sm:inset-auto sm:bottom-20 sm:right-5 sm:w-[400px] sm:h-[600px] sm:max-h-[calc(100vh-110px)] bg-panel sm:rounded-xl border border-line-strong shadow-2xl flex-col overflow-hidden`}>
         <button className="absolute top-2.5 right-3 text-muted hover:text-fg text-[18px] leading-none" onClick={() => setOpen(false)} aria-label="Minimize">–</button>
-        <AgentChat guide={guide} done={done} autoSend={autoSend} pinned={nextStep ? <div className="px-4 py-3 border-b border-line bg-raised/40 text-[13px]">{nextCard(true)}</div> : null} />
+        <AgentChat guide={guide} done={done} autoSend={autoSend} context={context} onDone={onDone} onApplyScopes={onApplyScopes} pinned={nextStep ? <div className="px-4 py-3 border-b border-line bg-raised/40 text-[13px]">{nextCard(true)}</div> : null} />
       </div>
 
       {!open && nudge && nextStep && (

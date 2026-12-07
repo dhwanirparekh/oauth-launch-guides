@@ -1,14 +1,22 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import type { Guide } from "@/lib/types";
+import type { AssistContext, Guide, StepResult } from "@/lib/types";
 import { useProfile } from "@/lib/profile";
 import { readEvents } from "@/lib/readStream";
 import { appName } from "@/lib/terms";
 import { Markdown } from "./Markdown";
 
-type Msg = { role: "user" | "assistant"; content: string; notes?: string[]; error?: boolean };
+type Msg = { role: "user" | "assistant"; content: string; display?: string; notes?: string[]; error?: boolean; result?: StepResult; stepId?: string };
+export type AgentRequest = { id: number; text: string; display?: string; mode?: "chat" | "step"; stepId?: string };
 
-export function AgentChat({ guide, done, autoSend, pinned }: { guide: Guide; done: string[]; autoSend?: { id: number; text: string }; pinned?: React.ReactNode }) {
+/** Compact text version of a step result, so follow-up turns keep the context. */
+const resultAsText = (r: StepResult) =>
+  [`Result: ${r.headline}`, r.scopes?.length ? `Scopes: ${r.scopes.join(", ")}` : "", r.youDo.length ? `You do: ${r.youDo.join("; ")}` : ""].filter(Boolean).join("\n");
+
+export function AgentChat({ guide, done, autoSend, pinned, context, onDone, onApplyScopes }: {
+  guide: Guide; done: string[]; autoSend?: AgentRequest; pinned?: React.ReactNode; context?: AssistContext;
+  onDone?: (stepId: string) => void; onApplyScopes?: (scopes: string[]) => void;
+}) {
   const [profile] = useProfile();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -27,15 +35,15 @@ export function AgentChat({ guide, done, autoSend, pinned }: { guide: Guide; don
   useEffect(() => {
     if (autoSend && autoSend.id !== lastAuto.current) {
       lastAuto.current = autoSend.id;
-      send(autoSend.text);
+      send(autoSend.text, autoSend);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoSend]);
 
-  async function send(text: string) {
+  async function send(text: string, opts: Omit<AgentRequest, "id" | "text"> = {}) {
     if (!text.trim() || busy) return;
-    const history: Msg[] = [...msgs.filter((m) => !m.error), { role: "user", content: text.trim() }];
-    setMsgs([...history, { role: "assistant", content: "", notes: [] }]);
+    const history: Msg[] = [...msgs.filter((m) => !m.error), { role: "user", content: text.trim(), display: opts.display }];
+    setMsgs([...history, { role: "assistant", content: "", notes: [], stepId: opts.stepId }]);
     setInput("");
     setBusy(true);
     const doneTitles = guide.steps.filter((s) => done.includes(s.id)).map((s) => s.title);
@@ -43,7 +51,10 @@ export function AgentChat({ guide, done, autoSend, pinned }: { guide: Guide; don
       const res = await fetch("/api/assist", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ guide, profile, progress: doneTitles, messages: history.map(({ role, content }) => ({ role, content })) }),
+        body: JSON.stringify({
+          guide, profile, progress: doneTitles, context, mode: opts.mode ?? "chat",
+          messages: history.map((m) => ({ role: m.role, content: m.result ? resultAsText(m.result) : m.content })).filter((m) => m.content),
+        }),
       });
       for await (const ev of readEvents(res)) {
         setMsgs((cur) => {
@@ -53,6 +64,7 @@ export function AgentChat({ guide, done, autoSend, pinned }: { guide: Guide; don
           else if (ev.type === "search") last.notes = [...(last.notes ?? []), `Searching: ${ev.query}`];
           else if (ev.type === "note") last.notes = [...(last.notes ?? []), ev.text];
           else if (ev.type === "error") { last.content = ev.message; last.error = true; }
+          else if (ev.type === "step_result") { last.result = ev.result; last.stepId = ev.result.stepId ?? last.stepId; }
           copy[copy.length - 1] = last;
           return copy;
         });
@@ -86,9 +98,16 @@ export function AgentChat({ guide, done, autoSend, pinned }: { guide: Guide; don
               </div>
             )}
             {m.role === "assistant" ? (
-              m.error ? <div className="text-bad">{m.content}</div> : m.content ? <Markdown text={m.content} /> : <span className="pulse text-muted">Thinking…</span>
+              m.error ? <div className="text-bad">{m.content}</div>
+              : m.result ? (
+                <StepResultCard result={m.result} isDone={!!m.stepId && done.includes(m.stepId)} busy={busy}
+                  onChoose={(q, label) => send(`${q} → ${label}. Update the step result.`, { mode: "step", stepId: m.stepId, display: label })}
+                  onConfirm={m.stepId && onDone ? () => { onDone(m.stepId!); if (m.result?.scopes?.length) onApplyScopes?.(m.result.scopes); } : undefined}
+                  onApplyScopes={m.result.scopes?.length && onApplyScopes ? () => onApplyScopes(m.result!.scopes!) : undefined} />
+              )
+              : m.content ? <Markdown text={m.content} /> : <span className="pulse text-muted">Working…</span>
             ) : (
-              m.content
+              m.display ?? m.content
             )}
           </div>
         ))}
@@ -98,6 +117,72 @@ export function AgentChat({ guide, done, autoSend, pinned }: { guide: Guide; don
         <input className="input" placeholder="e.g. Login says 'no account found'" value={input} onChange={(e) => setInput(e.target.value)} />
         <button className="btn btn-primary" disabled={busy || !input.trim()}>Send</button>
       </form>
+    </div>
+  );
+}
+
+function StepResultCard({ result, isDone, busy, onChoose, onConfirm, onApplyScopes }: {
+  result: StepResult; isDone: boolean; busy: boolean;
+  onChoose: (question: string, label: string) => void; onConfirm?: () => void; onApplyScopes?: () => void;
+}) {
+  const [copied, setCopied] = useState<number | null>(null);
+  const [picked, setPicked] = useState<Record<number, string>>({});
+  const copy = async (i: number, v: string) => { await navigator.clipboard.writeText(v); setCopied(i); setTimeout(() => setCopied(null), 1200); };
+  return (
+    <div className="card p-3 flex flex-col gap-3">
+      <div className="font-semibold text-[14px] leading-snug">{result.headline}</div>
+
+      {!!result.scopes?.length && (
+        <div className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap gap-1.5">{result.scopes.map((s) => <span key={s} className="chip bg-accent-bg text-accent">{s.replace("https://www.googleapis.com/auth/", "")}</span>)}</div>
+          <div className="flex gap-3 text-[12px]">
+            <button className="link" onClick={() => copy(-1, result.scopes!.join(" "))}>{copied === -1 ? "Copied" : "Copy scopes"}</button>
+            {onApplyScopes && <button className="link" onClick={onApplyScopes}>Show in scope mapper</button>}
+          </div>
+        </div>
+      )}
+
+      {result.outputs.map((o, i) => (
+        <div key={i} className="flex items-center justify-between gap-2 rounded-md border border-line px-2.5 py-1.5">
+          <span className="text-[12.5px] truncate">{o.label}</span>
+          <button className="link text-[12px] shrink-0" onClick={() => copy(i, o.value)}>{copied === i ? "Copied" : "Copy"}</button>
+        </div>
+      ))}
+
+      {result.choices.map((c, i) => (
+        <div key={i}>
+          <div className="text-[12.5px] text-muted mb-1.5">{c.question}</div>
+          <div className="flex flex-wrap gap-1.5">
+            {c.options.map((o) => (
+              <button key={o.label} title={o.effect} disabled={busy}
+                onClick={() => { setPicked((p) => ({ ...p, [i]: o.label })); onChoose(c.question, o.label); }}
+                className={`rounded-full border px-2.5 py-1 text-[12px] ${picked[i] === o.label ? "border-accent text-accent" : "border-line-strong hover:border-muted"}`}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+
+      {result.youDo.length > 0 && (
+        <div>
+          <div className="label mb-1 !text-warn">You do</div>
+          <ul className="flex flex-col gap-1">{result.youDo.map((y) => <li key={y} className="flex gap-2 text-[12.5px]"><span className="text-faint">○</span>{y}</li>)}</ul>
+        </div>
+      )}
+
+      {result.details && (
+        <details className="text-[12.5px]">
+          <summary className="cursor-pointer text-muted hover:text-fg">Why, and what I ruled out</summary>
+          <div className="mt-1.5"><Markdown text={result.details} /></div>
+        </details>
+      )}
+
+      {onConfirm && (
+        <button className={`btn ${isDone ? "btn-ghost" : "btn-primary"} self-start`} disabled={isDone} onClick={onConfirm}>
+          {isDone ? "✓ Step done" : "Confirm and mark step done"}
+        </button>
+      )}
     </div>
   );
 }

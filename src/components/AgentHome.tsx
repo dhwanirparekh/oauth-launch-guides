@@ -23,6 +23,7 @@ export function AgentHome() {
   const go = (e?: React.FormEvent) => {
     e?.preventDefault();
     if (!app.trim()) return;
+    localStorage.setItem("olg.audience", audience);
     const qs = new URLSearchParams({ intent, audience });
     if (match?.guide) router.push(`/apps/${match.slug}?${qs}`);
     else router.push(`/investigate?${new URLSearchParams({ q: app.trim(), intent, audience })}`);
