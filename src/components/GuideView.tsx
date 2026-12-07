@@ -116,6 +116,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const markDone = (id: string) => { if (!done.includes(id)) toggleDone(id); };
   // The step that embeds the scope mapper (e.g. Gmail's "Confirm the Gmail scopes for your use case").
   const scopeStep = allSteps[0];
+  // The later step where scopes get entered in the provider's console (e.g. Gmail "Add scopes under Data Access").
+  const scopeConfigStep = allSteps.slice(1).find((st) => /scope|capabilit|permission/i.test(st.title) && st.stage !== "launch");
   // Hide steps that don't apply to this audience (e.g. production review when only your team connects).
   const internal = isInternalAudience(audience);
   // Only show steps they actually have to do: optional steps, and production-only steps for internal apps, are hidden.
@@ -164,7 +166,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const copy = async (what: "link" | "portable" | "scopes") => {
     let text = shareUrl;
     if (what === "portable") text = `${window.location.origin}/share#${encodeGuide(guide)}`;
-    if (what === "scopes") text = scopes.join(" ");
+    if (what === "scopes") text = scopes.join("\n");
     await navigator.clipboard.writeText(text);
     setCopied(what);
     setTimeout(() => setCopied(null), 1500);
@@ -480,6 +482,49 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     </div>
   );
 
+  function capRow(c: Capability, on: boolean) {
+    return (
+      <label key={c.id} className="flex items-start gap-3 p-3 cursor-pointer hover:bg-raised">
+        <input type="checkbox" className="mt-1 accent-[var(--accent)]" checked={on}
+          onChange={() => setSelected((s) => (s.includes(c.id) ? s.filter((x) => x !== c.id) : [...s, c.id]))} />
+        <div className="flex-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{c.action}</span>
+            <SensBadge s={c.sensitivity} />
+          </div>
+          <div className="text-[12px] text-muted mt-0.5">{c.approvalImpact}<EvRefs ids={c.evidence} guide={guide} /></div>
+        </div>
+        <div className="hidden sm:flex flex-col items-end gap-1 max-w-[45%]">
+          {c.scopes.map((sc) => <span key={sc} className="chip bg-raised text-muted truncate max-w-full">{sc.replace(/^https:\/\/www\.googleapis\.com\/auth\//, "")}</span>)}
+        </div>
+      </label>
+    );
+  }
+
+  // The provider's sensitivity levels, with the one your selection lands in highlighted.
+  function sensitivityLegend() {
+    const levels = (["basic", "sensitive", "restricted"] as const).filter((l) => guide.capabilities.some((c) => c.sensitivity === l));
+    if (levels.length < 2) return null;
+    const meaning = (l: (typeof levels)[number]) =>
+      guide.capabilities.filter((c) => c.sensitivity === l).map((c) => c.approvalImpact).sort((x, y) => x.length - y.length)[0];
+    return (
+      <div className={`grid gap-2 ${levels.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+        {levels.map((l) => {
+          const mine = worst === l;
+          return (
+            <div key={l} className={`rounded-lg border p-2.5 text-[12px] ${mine ? "border-accent bg-accent-bg/40" : "border-line opacity-70"}`}>
+              <div className="flex items-center justify-between mb-1">
+                <SensBadge s={l} />
+                {mine && <span className="label !text-accent text-[10px]">Your selection</span>}
+              </div>
+              <div className="text-muted leading-snug">{meaning(l)}</div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
   function scopeMapper() {
     return (
       <>
@@ -500,42 +545,32 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
                 <button className="link" onClick={() => { setDraftUseCase(""); setEditingUseCase(true); }}>Describe what your agent will do</button> to pre-select scopes, or tick them below.
               </p>
             )}
-            <div className="card divide-y divide-line">
-              {guide.capabilities.map((c) => (
-                <label key={c.id} className="flex items-start gap-3 p-3 cursor-pointer hover:bg-raised">
-                  <input type="checkbox" className="mt-1 accent-[var(--accent)]" checked={selected.includes(c.id)}
-                    onChange={() => setSelected((s) => (s.includes(c.id) ? s.filter((x) => x !== c.id) : [...s, c.id]))} />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">{c.action}</span>
-                      <SensBadge s={c.sensitivity} />
-                    </div>
-                    <div className="text-[12px] text-muted mt-0.5">{c.approvalImpact}<EvRefs ids={c.evidence} guide={guide} /></div>
-                  </div>
-                  <div className="hidden sm:flex flex-col items-end gap-1 max-w-[45%]">
-                    {c.scopes.map((s) => <span key={s} className="chip bg-raised text-muted truncate max-w-full">{s}</span>)}
-                  </div>
-                </label>
-              ))}
-            </div>
-            <div className="card p-4 mt-3">
-              {chosen.length ? (
-                <>
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="label">Request exactly these scopes</div>
-                    <button className="link text-[12px]" onClick={() => copy("scopes")}>{copied === "scopes" ? "Copied" : "Copy"}</button>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 mb-3">{scopes.map((s) => <span key={s} className="chip bg-accent-bg text-accent">{s}</span>)}</div>
-                  <p className="text-[13px]">
-                    Highest sensitivity: <SensBadge s={worst!} />{" "}
-                    {worst === "restricted" ? "This triggers the provider's strictest review. Check whether a narrower capability would do." : worst === "sensitive" ? "Expect a review before the public can authorize." : "No extra review from scopes alone."}
-                  </p>
-                </>
-              ) : (
-                <p className="text-muted text-[13px]">Select at least one capability.</p>
+            {sensitivityLegend()}
+            <div className="flex items-center justify-between mt-4 mb-1.5">
+              <div className="label">Selected ({chosen.length})</div>
+              {chosen.length > 0 && (
+                <button className="link text-[12px]" onClick={() => copy("scopes")}>{copied === "scopes" ? "Copied" : "Copy scope list"}</button>
               )}
-              {guide.scopesNote && <p className="text-[12px] text-muted mt-2">{guide.scopesNote}</p>}
             </div>
+            {chosen.length ? (
+              <div className="card divide-y divide-line">{chosen.map((c) => capRow(c, true))}</div>
+            ) : (
+              <div className="card p-3 text-[13px] text-muted">Nothing selected yet. Tick what your agent needs below.</div>
+            )}
+            {chosen.length > 0 && scopeConfigStep && steps.includes(scopeConfigStep) && (
+              <p className="text-[12px] text-muted mt-1.5">
+                You&apos;ll paste this list in step {steps.indexOf(scopeConfigStep) + 1} ({scopeConfigStep.title}).
+              </p>
+            )}
+            <details className="mt-4 group">
+              <summary className="label cursor-pointer select-none list-none flex items-center gap-1.5">
+                <span className="transition-transform group-open:rotate-90">›</span> Not needed ({guide.capabilities.length - chosen.length})
+              </summary>
+              <div className="card divide-y divide-line mt-1.5 opacity-80">
+                {guide.capabilities.filter((c) => !selected.includes(c.id)).map((c) => capRow(c, false))}
+              </div>
+              {guide.scopesNote && <p className="text-[12px] text-muted mt-2">{guide.scopesNote}</p>}
+            </details>
       </>
     );
   }
