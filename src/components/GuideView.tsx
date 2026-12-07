@@ -562,15 +562,15 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
                 You&apos;ll paste this list in step {steps.indexOf(scopeConfigStep) + 1} ({scopeConfigStep.title}).
               </p>
             )}
-            <details className="mt-4 group">
-              <summary className="label cursor-pointer select-none list-none flex items-center gap-1.5">
-                <span className="transition-transform group-open:rotate-90">›</span> Not needed ({guide.capabilities.length - chosen.length})
-              </summary>
-              <div className="card divide-y divide-line mt-1.5 opacity-80">
-                {guide.capabilities.filter((c) => !selected.includes(c.id)).map((c) => capRow(c, false))}
+            {guide.capabilities.length > chosen.length && (
+              <div className="mt-4">
+                <div className="label mb-1.5">Not needed ({guide.capabilities.length - chosen.length}) · tick any you want to add</div>
+                <div className="card divide-y divide-line">
+                  {guide.capabilities.filter((c) => !selected.includes(c.id)).map((c) => capRow(c, false))}
+                </div>
               </div>
-              {guide.scopesNote && <p className="text-[12px] text-muted mt-2">{guide.scopesNote}</p>}
-            </details>
+            )}
+            {guide.scopesNote && <p className="text-[12px] text-muted mt-2">{guide.scopesNote}</p>}
       </>
     );
   }
