@@ -42,13 +42,20 @@ function withScopeStepFirst(guide: Guide): Step[] {
 }
 
 const STOP = new Set(["with", "from", "your", "user", "users", "the", "and", "only", "their", "into", "behalf", "own", "data"]);
-function matchesIntent(c: Capability, intent: string) {
-  if (!intent) return false;
+function intentHits(c: Capability, intent: string): { hits: number; need: number } {
   const i = intent.toLowerCase();
   const words = c.action.toLowerCase().replace(/[^a-z ]/g, " ").split(/\s+/).filter((w) => w.length > 3 && !STOP.has(w));
   const stems = words.map((w) => w.replace(/(ing|es|s|e)$/, ""));
-  const hits = stems.filter((s) => s.length > 2 && i.includes(s)).length;
-  return hits >= Math.min(2, stems.length);
+  return { hits: stems.filter((s) => s.length > 2 && i.includes(s)).length, need: Math.min(2, stems.length) };
+}
+/** Capabilities that match the use case: strong matches first; if none, the best partial matches. */
+function preselect(caps: Capability[], intent: string): string[] {
+  if (!intent.trim()) return [];
+  const scored = caps.map((c) => ({ c, ...intentHits(c, intent) }));
+  const strong = scored.filter((x) => x.hits > 0 && x.hits >= x.need);
+  if (strong.length) return strong.map((x) => x.c.id);
+  const best = Math.max(0, ...scored.map((x) => x.hits));
+  return best ? scored.filter((x) => x.hits === best).map((x) => x.c.id) : [];
 }
 
 function EvRefs({ ids, guide }: { ids?: string[]; guide: Guide }) {
@@ -73,6 +80,9 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const progressKey = `olg.progress.${guide.id}`;
   const [done, setDone] = useState<string[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
+  const [useCase, setUseCase] = useState(intent);
+  const [editingUseCase, setEditingUseCase] = useState(false);
+  const [draftUseCase, setDraftUseCase] = useState(intent);
   const [copied, setCopied] = useState<string | null>(null);
   const [showTips, setShowTips] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -91,7 +101,9 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   }, [progressKey]);
   useEffect(() => setShowTips(profile.level === "new"), [profile.level]);
   useEffect(() => {
-    const pre = guide.capabilities.filter((c) => matchesIntent(c, intent)).map((c) => c.id);
+    setUseCase(intent);
+    setDraftUseCase(intent);
+    const pre = preselect(guide.capabilities, intent);
     setSelected(pre);
   }, [guide, intent]);
 
@@ -122,6 +134,16 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     jump(scopeStep ? `step:${scopeStep.id}` : "scopes");
   };
   const showStep = (st: Step) => jump(`step:${st.id}`);
+  // Editing the use case re-maps the pre-selected scopes and keeps it in the URL for sharing/reload.
+  const saveUseCase = () => {
+    const v = draftUseCase.trim();
+    setUseCase(v);
+    setEditingUseCase(false);
+    setSelected(preselect(guide.capabilities, v));
+    const url = new URL(window.location.href);
+    if (v) url.searchParams.set("intent", v); else url.searchParams.delete("intent");
+    window.history.replaceState(null, "", url);
+  };
 
   const required = steps.filter((s) => s.requirement !== "optional");
   const nextStep = steps.find((s) => s.requirement !== "optional" && !done.includes(s.id));
@@ -452,18 +474,31 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
 
       <FloatingChat guide={guide} done={done} onDone={markDone}
         nextStep={focusStep && !done.includes(focusStep.id) ? focusStep : nextStep}
-        context={{ intent, audience, selectedScopes: scopes, section: focus, stepId: focusStep?.id }}
-        request={chatRequest} onShowStep={showStep} onApplyScopes={applyScopes} />
+        context={{ intent: useCase, audience, selectedScopes: scopes, section: focus, stepId: focusStep?.id }}
+        quietStepId={scopeStep.id} request={chatRequest} onShowStep={showStep} onApplyScopes={applyScopes} />
     </div>
   );
 
   function scopeMapper() {
     return (
       <>
-            <p className="text-muted text-[13px] mb-3">
-              Pick what your agent needs to do. We'll work out the minimum scopes and what review they trigger.
-              {intent && <> Pre-selected from your description: <em className="text-fg">“{intent}”</em>.</>}
-            </p>
+            {editingUseCase ? (
+              <form className="flex gap-2 mb-3" onSubmit={(e) => { e.preventDefault(); saveUseCase(); }}>
+                <input autoFocus className="input" value={draftUseCase} onChange={(e) => setDraftUseCase(e.target.value)}
+                  placeholder="e.g. Read incoming support emails and send replies" onKeyDown={(e) => e.key === "Escape" && setEditingUseCase(false)} />
+                <button className="btn btn-primary">Update</button>
+                <button type="button" className="btn btn-ghost" onClick={() => setEditingUseCase(false)}>Cancel</button>
+              </form>
+            ) : useCase ? (
+              <p className="text-muted text-[13px] mb-3">
+                Pre-selected from your description: <em className="text-fg">“{useCase}”</em>{" "}
+                <button className="link text-[12px] ml-1" onClick={() => { setDraftUseCase(useCase); setEditingUseCase(true); }}>Edit</button>
+              </p>
+            ) : (
+              <p className="text-muted text-[13px] mb-3">
+                <button className="link" onClick={() => { setDraftUseCase(""); setEditingUseCase(true); }}>Describe what your agent will do</button> to pre-select scopes, or tick them below.
+              </p>
+            )}
             <div className="card divide-y divide-line">
               {guide.capabilities.map((c) => (
                 <label key={c.id} className="flex items-start gap-3 p-3 cursor-pointer hover:bg-raised">
@@ -508,6 +543,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     const isDone = done.includes(s.id);
     const n = steps.indexOf(s) + 1;
     const notes = notesFor(s);
+    const isScope = scopeStep?.id === s.id;
     const agentDoable = s.owner !== "developer" && !!s.agentCan;
     return (
       <section id={`step-${s.id}`} className="flex flex-col gap-4">
@@ -518,7 +554,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             {s.requirement === "optional" && <span className="text-[12px] text-muted">Optional</span>}
           </div>
         </div>
-        <p className="text-[14px] leading-relaxed">{s.detail}<EvRefs ids={s.evidence} guide={guide} /></p>
+        {!isScope && <p className="text-[14px] leading-relaxed">{s.detail}<EvRefs ids={s.evidence} guide={guide} /></p>}
         {s.uiLabels && s.uiLabels.length > 0 && (
           <div className="flex flex-wrap items-center gap-1">
             <span className="text-[12px] text-faint mr-1">Look for:</span>
@@ -537,12 +573,23 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           </ul>
         )}
         {showTips && s.beginnerTip && <div className="text-[13px] rounded-lg bg-info-bg text-info px-3 py-2">New to this? {s.beginnerTip}</div>}
-        <div className="card p-3 text-[13px] flex flex-col gap-1">
+        {!isScope && <div className="card p-3 text-[13px] flex flex-col gap-1">
           <div><span className="text-muted">Done when: </span>{s.expected}</div>
           {s.dependsOn && s.dependsOn.length > 0 && (
             <div className="text-muted">After: {s.dependsOn.map((d) => { const i = steps.findIndex((x) => x.id === d); return i >= 0 ? `step ${i + 1}` : d; }).join(", ")}</div>
           )}
-        </div>
+        </div>}
+        {isScope ? (
+          <>
+            {scopeMapper()}
+            <div className="flex justify-end">
+              <button className="btn btn-primary h-10 !px-5" disabled={!selected.length}
+                onClick={() => { markDone(s.id); const nx = steps[steps.indexOf(s) + 1]; if (nx) jump(`step:${nx.id}`); }}>
+                {isDone ? "✓ Scopes confirmed · Next step →" : "Confirm scopes →"}
+              </button>
+            </div>
+          </>
+        ) : (
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => toggleDone(s.id)} className={`btn ${isDone ? "!bg-[#22c55e]/15 !border-[#22c55e]/50 !text-[#22c55e] border" : "btn-ghost"}`}>{isDone ? "✓ Done" : "Mark done"}</button>
           {s.url && <a className="btn btn-ghost" href={s.url} target="_blank" rel="noreferrer">Open console ↗</a>}
@@ -553,7 +600,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             <button className="btn btn-ghost" onClick={() => askAgent(s, "walk")}>✦ Walk me through it</button>
           )}
         </div>
-        {scopeStep?.id === s.id && <div className="mt-2">{scopeMapper()}</div>}
+        )}
       </section>
     );
   }
@@ -613,9 +660,11 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   }
 }
 
-function FloatingChat({ guide, done, nextStep, onDone, context, request, onShowStep, onApplyScopes }: {
+function FloatingChat({ guide, done, nextStep, onDone, context, request, quietStepId, onShowStep, onApplyScopes }: {
   guide: Guide; done: string[]; nextStep?: Step; onDone: (id: string) => void; context: AssistContext;
   request?: { n: number; step: Step; kind: "do" | "walk" };
+  /** No pop-up for this step: the page itself is the action (e.g. confirming scopes). */
+  quietStepId?: string;
   onShowStep: (s: Step) => void; onApplyScopes: (scopes: string[]) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -625,10 +674,10 @@ function FloatingChat({ guide, done, nextStep, onDone, context, request, onShowS
 
   // Pop up with the next step shortly after the guide opens, and again whenever the next step changes.
   useEffect(() => {
-    if (!nextStep || dismissed === nextStep.id) return;
+    if (!nextStep || dismissed === nextStep.id || nextStep.id === quietStepId) return;
     const t = setTimeout(() => setNudge(true), 1200);
     return () => clearTimeout(t);
-  }, [nextStep, dismissed]);
+  }, [nextStep, dismissed, quietStepId]);
 
   const ask = (step: Step, kind: "do" | "walk") => {
     onShowStep(step);
