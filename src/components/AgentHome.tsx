@@ -3,8 +3,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { matchApp } from "@/lib/catalog";
 import { AppIcon } from "@/components/ui";
+import { Select } from "@/components/Select";
 
 const AUDIENCES = ["Just me (testing)", "My own team / company", "External customers (production)"];
+const AUDIENCE_HINTS = ["Test users only. Usually no review needed.", "Internal or workspace-only apps. Lighter review.", "Anyone can connect. Full review and verification."];
 const EXAMPLES = [
   { app: "Gmail", intent: "Read incoming support emails and send replies" },
   { app: "Instagram", intent: "Publish posts and reply to comments for my clients" },
@@ -53,9 +55,8 @@ export function AgentHome() {
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label className="label block mb-1.5">Who will connect their accounts?</label>
-            <select className="input !w-auto" value={audience} onChange={(e) => setAudience(e.target.value)}>
-              {AUDIENCES.map((a) => <option key={a}>{a}</option>)}
-            </select>
+            <Select ariaLabel="Who will connect their accounts?" value={audience} onChange={setAudience} className="w-[290px]"
+              options={AUDIENCES.map((a, i) => ({ value: a, label: a, hint: AUDIENCE_HINTS[i] }))} />
           </div>
           <button className="btn btn-primary ml-auto" disabled={!app.trim()}>{match?.guide ? "Open guide" : "Investigate"} →</button>
         </div>

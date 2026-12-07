@@ -69,3 +69,6 @@ body { font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif
 .prose-sm strong { color: var(--fg); }
 @keyframes pulse-dot { 0%,100% { opacity: .3 } 50% { opacity: 1 } }
 .pulse { animation: pulse-dot 1.2s ease-in-out infinite; }
+
+/* Composio mark ships as black artwork; flip it to white on the dark theme. */
+:root:not([data-theme="light"]) .brand-mark { filter: invert(1); }

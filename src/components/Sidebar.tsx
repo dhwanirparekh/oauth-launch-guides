@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { BrandMark } from "@/components/BrandMark";
 
 const NAV = [
   { href: "/", label: "Agent", icon: "✦" },
@@ -25,7 +26,7 @@ export function Sidebar() {
           className="w-8 h-8 shrink-0 rounded-md grid place-items-center text-muted hover:text-fg hover:bg-raised">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" /></svg>
         </button>
-        <Link href="/" className="w-6 h-6 shrink-0 rounded-md bg-primary text-primary-fg grid place-items-center text-[13px] font-bold">O</Link>
+        <Link href="/" aria-label="Home" className="w-6 h-6 shrink-0 grid place-items-center"><BrandMark size={22} /></Link>
         {!collapsed && (
           <div className="leading-tight flex-1 min-w-0">
             <div className="text-[13px] font-semibold">OAuth Launch Guide</div>

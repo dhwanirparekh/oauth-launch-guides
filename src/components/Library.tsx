@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/Select";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { catalog, categories } from "@/lib/catalog";
@@ -58,16 +59,15 @@ export function Library() {
           </table>
         </div>
       </div>
-      <aside className="w-[240px] shrink-0 hidden lg:flex flex-col gap-3">
+      <aside className="w-[240px] shrink-0 hidden lg:flex flex-col gap-3 pt-8">
         <input className="input" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="card p-3 text-[13px] flex flex-col gap-2.5">
           <div className="font-medium">Filter & Sort</div>
           <label className="flex items-center justify-between text-muted">Has full guide <input type="checkbox" checked={onlyGuides} onChange={(e) => setOnlyGuides(e.target.checked)} /></label>
-          <label className="flex items-center justify-between text-muted">Auth type
-            <select className="bg-transparent text-fg" value={auth} onChange={(e) => setAuth(e.target.value)}>
-              {["Any", "OAuth2", "OAuth1", "API Key", "DCR OAuth"].map((x) => <option key={x} className="bg-panel">{x}</option>)}
-            </select>
-          </label>
+          <div className="flex items-center justify-between text-muted">Auth type
+            <Select size="sm" ariaLabel="Auth type" value={auth} onChange={setAuth} className="w-[120px]"
+              options={["Any", "OAuth2", "OAuth1", "API Key", "DCR OAuth"].map((x) => ({ value: x, label: x }))} />
+          </div>
         </div>
         <div className="card p-3 text-[13px]">
           <div className="font-medium mb-2">Categories</div>
