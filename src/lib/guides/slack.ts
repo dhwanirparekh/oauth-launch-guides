@@ -26,7 +26,7 @@ export const slack: Guide = {
       activeEffort: "30–60 min to a working install; 0.5–1 day to prepare a Marketplace submission",
       externalWait: "None for unlisted distribution. Marketplace: preliminary review up to 10 business days, functional review up to 10 weeks.",
       effortLines: [{ label: "Working install", value: "30–60 min" }, { label: "Marketplace prep", value: "0.5–1 day" }],
-      waitLines: [{ label: "Unlisted distribution", value: "None" }, { label: "Marketplace, first pass", value: "≤10 business days" }, { label: "Marketplace, functional", value: "≤10 weeks" }],
+      waitLines: [{ label: "Unlisted distribution", value: "None" }, { label: "Marketplace review", value: "≤10 business days" }, { label: "Functional review", value: "≤10 weeks" }],
       confidence: "high",
     },
     cost: "Free. Some AI/agent surfaces require customers on paid Slack plans.",

@@ -6,7 +6,7 @@ import { CONCEPTS } from "@/lib/types";
 import { useProfile, LEVEL_LABEL } from "@/lib/profile";
 import { termFor, appName } from "@/lib/terms";
 import { encodeGuide, guideToMarkdown } from "@/lib/share";
-import { AppIcon, DifficultyMeter, KindBadge, OwnerBadge, ReqBadge, Section, SensBadge } from "./ui";
+import { AppIcon, DifficultyMeter, KindBadge, ReqBadge, Section, SensBadge } from "./ui";
 import { AgentChat, type AgentRequest } from "./AgentChat";
 
 const NOTE_STYLE: Record<StepNote["kind"], [string, string]> = {
@@ -106,7 +106,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const scopeStep = allSteps[0];
   // Hide steps that don't apply to this audience (e.g. production review when only your team connects).
   const internal = isInternalAudience(audience);
-  const hiddenSteps = internal ? allSteps.filter((st) => st.requirement !== "required" && st.condition && EXTERNAL_ONLY.test(st.condition)) : [];
+  // Only show steps they actually have to do: optional steps, and production-only steps for internal apps, are hidden.
+  const hiddenSteps = allSteps.filter((st) => st.requirement === "optional" || (internal && st.requirement !== "required" && !!st.condition && EXTERNAL_ONLY.test(st.condition)));
   const steps = showAllSteps ? allSteps : allSteps.filter((st) => !hiddenSteps.includes(st));
   // Generated guides without per-step notes: surface rejection risks on the launch steps.
   const anyNotes = allSteps.some((st) => st.notes?.length);
@@ -204,7 +205,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         </div>
         {hiddenSteps.length > 0 && (
           <button className="text-left text-[12px] text-faint hover:text-muted px-2.5 -mt-3" onClick={() => setShowAllSteps((v) => !v)}>
-            {showAllSteps ? "Hide steps you don't need" : `${hiddenSteps.length} production step${hiddenSteps.length > 1 ? "s" : ""} hidden (only you/your team connect). Show`}
+            {showAllSteps ? "Hide steps you don't need" : `${hiddenSteps.length} step${hiddenSteps.length > 1 ? "s" : ""} you don't need ${hiddenSteps.length > 1 ? "are" : "is"} hidden. Show`}
           </button>
         )}
         <div>
@@ -514,9 +515,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           <div className="label mb-1">Step {n} of {steps.length} · {STAGE_LABEL[s.stage]}</div>
           <h2 className="text-[20px] font-semibold tracking-tight">{s.title}</h2>
           <div className="flex flex-wrap items-center gap-2 mt-2">
-            <OwnerBadge owner={s.owner} />
-            <ReqBadge req={s.requirement} />
-            {s.condition && <span className="text-[12px] text-muted">Applies if: {s.condition}</span>}
+            {s.requirement === "optional" && <span className="text-[12px] text-muted">Optional</span>}
           </div>
         </div>
         <p className="text-[14px] leading-relaxed">{s.detail}<EvRefs ids={s.evidence} guide={guide} /></p>
@@ -554,7 +553,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             <button className="btn btn-ghost" onClick={() => askAgent(s, "walk")}>✦ Walk me through it</button>
           )}
         </div>
-        {agentDoable && <p className="text-[12px] text-accent -mt-2 text-right">Composio Agent can: {s.agentCan}</p>}
         {scopeStep?.id === s.id && <div className="mt-2">{scopeMapper()}</div>}
       </section>
     );
@@ -600,7 +598,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
               <button className="text-left font-medium hover:underline" onClick={() => jump(`step:${nextStep.id}`)}>
                 {nextStep.title}
               </button>
-              <div className="mt-1.5"><OwnerBadge owner={nextStep.owner} /></div>
             </>
           ) : (
             <div className="text-ok">All required steps checked. That's your record, not the provider's approval.</div>
@@ -657,10 +654,7 @@ function FloatingChat({ guide, done, nextStep, onDone, context, request, onShowS
       <>
         <div className="label mb-1.5">✦ Suggested next step</div>
         <div className="font-medium text-[14px] pr-4">{nextStep.title}</div>
-        {compact && <div className="mt-1.5"><OwnerBadge owner={nextStep.owner} /></div>}
         {!compact && <p className="text-muted mt-1 line-clamp-3">{nextStep.detail}</p>}
-        {!compact && <div className="mt-2"><OwnerBadge owner={nextStep.owner} /></div>}
-        {agentDoable && !compact && <p className="text-accent text-[12px] mt-2">I can: {nextStep.agentCan}</p>}
         <div className={`flex flex-wrap gap-2 ${compact ? "mt-2" : "mt-3"}`}>
           {agentDoable ? (
             <button className={`btn btn-primary ${compact ? "!py-1 !text-[12px]" : ""}`} onClick={() => ask(nextStep, "do")}>
