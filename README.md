@@ -1,36 +1,58 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# OAuth Launch Guide
 
-## Getting Started
+An agent that helps developers and agent builders set up their **own OAuth app** for a third-party service and get it approved. It answers: how hard is this, how long will it take (hands-on time vs. waiting on review), what could block me, what scopes do I need, and what can the agent do vs. what I have to do myself.
 
-First, run the development server:
+Built as a take-home for Composio's APM Integrations role. UI follows the Composio dashboard's dark style.
+
+## What's in it
+
+- **Agent home**: enter any app name or URL, plus what your agent will do with it and who will connect. Library apps open their guide; anything else is investigated live.
+- **App library**: 100 OAuth-capable apps, with **5 fully researched guides**: Gmail, Slack, Notion, Canva and Instagram. The other 95 apps are generated on demand.
+- **Live investigation**: a Claude agent searches and reads the provider's official docs, then submits a structured guide (validated server-side) with sources. You can watch progress as it runs. Failures are recoverable and partial research stays visible.
+- **Each guide** (schema in `src/lib/types.ts`) has:
+  - Readiness: difficulty 1–5 with a rationale, active effort vs. external wait vs. reported delays, cost, confidence level, irreversible choices, blocking dependencies
+  - **Intent → scopes mapper**: pick what your app does (pre-selected from your description) to get the minimum scopes and the review they trigger
+  - **Terminology bridge**: the provider's terms next to the terms from apps you've integrated before
+  - Prerequisites, ordered steps with owner (agent / you / both), exact console labels, "done when" criteria and irreversibility warnings
+  - Approval tracks, **proactive rejection risks** (from published review guidance and forums, labeled documented or inferred), stage-specific troubleshooting, alternatives (managed OAuth, DCR/MCP)
+  - Agent vs. you handoff, open questions, and an evidence register labeled firsthand / documented / inferred / unknown
+  - A "next action" card and a progress checklist saved in your browser
+- **Ask the agent**: a chat on every guide for blockers, scope questions and review prep. It knows your profile and progress and can search the web.
+- **Developer profile** (simulated): experience level changes how much explanation you get; past integrations drive the terminology bridge.
+- **Sharing**: library guides have stable URLs. Generated guides get `/g/<id>`, a **portable link** (`/share#…`, the whole guide compressed into the URL, so it works even if the server forgets) and a Markdown download. No credentials are ever included.
+
+## Run locally
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # add ANTHROPIC_API_KEY for the live agent
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Without a key, the library, guides, scope mapper and profile all work. The live agent shows a clear "not configured" state. Set `MOCK_AGENT=1` to click through the investigation UI with a labelled placeholder guide.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## How the agent works
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+`src/lib/agent.ts` uses the Anthropic TypeScript SDK (Messages API, streaming) with `claude-opus-5-5` by default:
 
-## Learn More
+- Server tools `web_search` and `web_fetch` for research, plus a client tool `submit_guide` whose JSON schema mirrors the guide schema. `src/lib/normalize.ts` validates the output, fills defaults, drops dangling evidence references and returns errors to the model so it can fix and resubmit.
+- Handles `pause_turn`, refusals, `max_tokens` truncation and API errors, and nudges once if the model finishes without submitting.
+- Opts into server-side refusal fallbacks and between-tool progress updates (beta). If the API rejects those, it retries once without them.
+- The system prompt enforces the PRD's autonomy boundaries: research and drafting only, never sign in, never invent outcomes, treat web content as untrusted, and keep "configured", "authorized" and "launched" separate.
 
-To learn more about Next.js, take a look at the following resources:
+## Research basis
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Library guides combine firsthand console exploration from Dec 6, 2026 (in the PRD research board) with official docs re-checked on Dec 7, 2026. Every claim links to a source with its retrieval date. Notable current facts this surfaced:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Gmail: almost every useful scope is restricted, which means verification plus an annual CASA assessment. Unverified apps have a lifetime cap of 100 users, and testing tokens expire after 7 days.
+- Slack: commercial apps distributed outside the Marketplace get 1 request per minute on `conversations.history` and `conversations.replies` (since May 2025). Marketplace review needs 10+ active installs and can take up to 10 weeks.
+- Notion: no review is needed for public connections. The development workspace and installation scope are fixed at creation.
+- Canva: the audience is fixed at creation, PKCE is required, and refresh tokens are single-use. There's no published review timeline.
+- Instagram: needs Business Verification and App Review per permission, with a screencast and at least one successful API call.
 
-## Deploy on Vercel
+## Limits and next steps
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- The developer profile and past integrations are simulated (stored in localStorage). In Composio they'd come from the account and existing auth configs.
+- Generated guides are saved to a local folder (on Vercel this is `/tmp`, which doesn't persist). The portable link covers sharing. Next step: a KV or Blob store.
+- The agent reads docs but doesn't drive provider consoles. Automated console checks would be the next step, with human handoff for sign-in and MFA.
+- Rejection guidance comes from published guidelines and forums. Real per-provider rejection data would need Composio's own submission telemetry.

@@ -1,0 +1,117 @@
+import type { Guide } from "../types";
+
+export const instagram: Guide = {
+  id: "instagram",
+  version: 1,
+  source: "library",
+  generatedAt: "2026-12-07T18:00:00Z",
+  lastResearched: "2026-12-07",
+  provider: "Meta",
+  product: "Instagram API with Instagram Login",
+  website: "https://developers.facebook.com/docs/instagram-platform/",
+  integrationPath: "Meta Business-type app with the Instagram product ('API setup with Instagram login'), Business Login for Instagram, App Review for Advanced Access.",
+  oauthSupport: "supported",
+  assumptions: [
+    "Your users' Instagram accounts are professional (Business or Creator) accounts you don't own, so you need Advanced Access via App Review.",
+    "You're using Instagram Login, not Facebook Login. An app can use one or the other, not both.",
+  ],
+  summary:
+    "The hardest guide here. Onboarding itself can fail (SMS/email verification, a stalled app-creation screen), a verified business portfolio is required before you can publish, and Advanced Access needs App Review with a screencast per permission and at least one successful API call. Business verification and review each commonly take days to weeks.",
+  readiness: {
+    difficulty: 5,
+    difficultyLabel: "Very hard: multiple gated approvals",
+    rationale:
+      "Three gates stack: developer account onboarding, Business Verification of a portfolio, then App Review per permission. Only Instagram professional accounts work. Our firsthand attempt got credentials but failed at login, so the 'configured' state proved nothing about authorization.",
+    time: {
+      activeEffort: "1–3 hours to a test token if onboarding goes smoothly; 0.5–1 day to record screencasts and write review notes",
+      externalWait: "Business verification: 'a few days' per Meta, often longer; App Review: 'within a week' to 'several weeks' per Meta",
+      unexpectedDelays: "We saw app creation hang for over 5 minutes (a refresh fixed it). Oct 2026 forum threads report business verification stuck for 20+ business days.",
+      confidence: "low",
+    },
+    cost: "Free, but needs a registered business with documents for verification.",
+    prerequisites: [
+      { item: "Meta developer account", why: "Registration needs phone or email verification, which failed in our test until the email was corrected.", requirement: "required", evidence: ["fh-ig"] },
+      { item: "Verified business portfolio (Business Manager)", why: "You must connect a verified business before publishing. Our Unified Login setup was blocked without a portfolio.", requirement: "required", evidence: ["ig-create", "fh-ig"] },
+      { item: "Instagram professional account (Business or Creator), public, as tester", why: "Only professional accounts are supported. The test account must be public.", requirement: "required", evidence: ["ig-login", "ig-create"] },
+      { item: "Privacy policy URL, 1024×1024 icon, category, business email", why: "App settings required for review.", requirement: "conditional", condition: "App Review", evidence: ["ig-review"] },
+      { item: "Publicly reachable web app", why: "Reviewers need to use it; web is the only platform supporting Instagram Login.", requirement: "conditional", condition: "App Review", evidence: ["ig-review", "ig-submit"] },
+    ],
+    irreversibleChoices: [
+      "Facebook Login vs Instagram Login: one per app.",
+      "Moving the app to an unverified business blocks previously approved permissions.",
+    ],
+    blockingDependencies: [
+      "Publishing is blocked until a verified business is connected.",
+      "Advanced Access is blocked until at least one successful API call per permission is logged (within 30 days).",
+      "Some review steps appear only after business verification is approved.",
+    ],
+  },
+  capabilities: [
+    { id: "profile", action: "Read profile and media", scopes: ["instagram_business_basic"], sensitivity: "basic", approvalImpact: "Advanced Access via App Review for accounts you don't own.", evidence: ["ig-login"] },
+    { id: "publish", action: "Publish posts, reels, stories", scopes: ["instagram_business_basic", "instagram_business_content_publish"], sensitivity: "sensitive", approvalImpact: "App Review screencast showing a publish.", evidence: ["ig-login"] },
+    { id: "comments", action: "Read and reply to comments", scopes: ["instagram_business_basic", "instagram_business_manage_comments"], sensitivity: "sensitive", approvalImpact: "App Review screencast.", evidence: ["ig-login"] },
+    { id: "messages", action: "Read and send DMs", scopes: ["instagram_business_basic", "instagram_business_manage_messages"], sensitivity: "restricted", approvalImpact: "App Review; messaging is commonly scrutinized (inferred).", evidence: ["ig-login"] },
+  ],
+  scopesNote: "Old scope names (business_basic etc.) were deprecated on January 27, 2025. Use the instagram_business_* names.",
+  terminology: [
+    { concept: "app_registration", providerTerm: "Meta app (Business type) with the Instagram product" },
+    { concept: "credentials", providerTerm: "Instagram app ID / Instagram app secret", note: "Different from the Meta App ID on the Basic settings page. Using the wrong pair is a common mistake (inferred)." },
+    { concept: "scopes", providerTerm: "Permissions (Standard vs Advanced Access)" },
+    { concept: "redirect_uri", providerTerm: "OAuth redirect URIs (Business login settings)" },
+    { concept: "consent_screen", providerTerm: "Business Login for Instagram" },
+    { concept: "tenant", providerTerm: "Business portfolio" },
+    { concept: "test_users", providerTerm: "Instagram testers (App roles)" },
+    { concept: "review", providerTerm: "Business Verification + App Review" },
+    { concept: "token_refresh", providerTerm: "Short-lived → long-lived token (60 days), refresh after 24h" },
+  ],
+  steps: [
+    { id: "i1", stage: "prepare", title: "Confirm account types and business documents", detail: "Make sure test accounts are Instagram professional accounts and you have documents for Business Verification.", requirement: "required", expected: "Known-good test account and business docs ready.", owner: "developer", agentCan: "Give you a preflight checklist before you touch the console.", beginnerTip: "Personal Instagram accounts can't use this API. Switch to a Business or Creator account in Instagram settings." },
+    { id: "i2", stage: "register", title: "Register as a Meta developer", detail: "If the SMS code never arrives, try email verification and double-check the address.", url: "https://developers.facebook.com/", dependsOn: ["i1"], requirement: "required", expected: "Developer dashboard loads.", owner: "developer", evidence: ["fh-ig"] },
+    { id: "i3", stage: "register", title: "Create a Business-type app with the Instagram product", detail: "Create app → Other → Business. Add Instagram → Set up. 'API setup with Instagram login' is added.", url: "https://developers.facebook.com/apps/creation/", uiLabels: ["Other", "Business", "API setup with Instagram login"], dependsOn: ["i2"], requirement: "required", expected: "App with Instagram product. If creation spins for minutes, refresh before retrying.", owner: "developer", evidence: ["ig-create", "fh-ig"] },
+    { id: "i4", stage: "configure", title: "Connect a business portfolio and start verification", detail: "App settings → Basic → connect your business portfolio, then complete Business Verification.", dependsOn: ["i3"], requirement: "required", expected: "Business portfolio attached; verification submitted.", owner: "developer", evidence: ["ig-create", "fh-ig"] },
+    { id: "i5", stage: "configure", title: "Add tester and business login settings", detail: "Add a public professional Instagram account as tester. In Business login settings, add redirect URI, deauthorize callback and data deletion URLs.", uiLabels: ["App roles", "Instagram testers", "Set up Instagram business login", "OAuth redirect URIs"], dependsOn: ["i3"], requirement: "required", expected: "Tester accepted the invite; redirect saved.", owner: "developer", agentCan: "Generate the three callback URLs for your stack.", evidence: ["ig-create"] },
+    { id: "i6", stage: "authorize", title: "Authorize the tester and make a successful call", detail: "Sign in as the tester, exchange the code (valid 1 hour, single use), convert to a long-lived token, call /me.", dependsOn: ["i5"], requirement: "required", expected: "A successful API response. Required before requesting Advanced Access.", owner: "agent+developer", agentCan: "Run the exchange and decode errors. It won't assume 'wrong credentials' without evidence.", evidence: ["ig-login", "ig-submit"] },
+    { id: "i7", stage: "launch", title: "Submit App Review for Advanced Access", detail: "For each permission: unique usage description, 1080p+ screencast of the full flow in English, test instructions. Answer data handling questions.", url: "https://developers.facebook.com/docs/instagram-platform/app-review", dependsOn: ["i4", "i6"], requirement: "conditional", condition: "Serving accounts you don't own", expected: "Decision usually within a week; can be several weeks.", owner: "developer", agentCan: "Draft unique per-permission descriptions and a screencast script.", evidence: ["ig-review", "ig-submit", "ig-faq"] },
+  ],
+  approvals: [
+    { name: "Standard Access (no review)", appliesWhen: "Accounts you own/manage that are added to the app", required: false, artifacts: ["Tester roles"], estimate: "Immediate", evidence: ["ig-review"] },
+    { name: "Business Verification", appliesWhen: "Publishing the app and Advanced Access", required: true, artifacts: ["Legal business name, address, documents"], estimate: "A few days per Meta; forum reports of 20+ business days", evidence: ["ig-faq", "ig-forum"] },
+    { name: "App Review (Advanced Access)", appliesWhen: "Accounts you don't own", required: true, artifacts: ["Screencast per permission", "Unique usage descriptions", "1 successful call per permission", "Privacy policy", "1024×1024 icon"], estimate: "Within a week to several weeks", evidence: ["ig-review", "ig-submit", "ig-faq"] },
+  ],
+  rejectionRisks: [
+    { reason: "Reviewer can't access the app (localhost, login wall, expired certificate)", prevention: "Public URL with valid TLS and clear access instructions.", kind: "documented", evidence: ["ig-faq"] },
+    { reason: "Screencast doesn't show the permission being used", prevention: "One recording per permission showing grant and usage end to end.", kind: "documented", evidence: ["ig-review", "ig-submit"] },
+    { reason: "Copy-pasted usage descriptions", prevention: "Write a unique description per permission.", kind: "documented", evidence: ["ig-submit"] },
+    { reason: "Requesting permissions for unbuilt features", prevention: "Only submit permissions your app uses today.", kind: "documented", evidence: ["ig-faq"] },
+    { reason: "No successful API call logged", prevention: "Make the call at least 2 days before submitting (logging delay) and within 30 days.", kind: "documented", evidence: ["ig-submit"] },
+    { reason: "Icon contains trademarks or logos", prevention: "Use your own icon.", kind: "documented", evidence: ["ig-submit"] },
+  ],
+  troubleshooting: [
+    { stage: "register", symptom: "SMS verification code never arrives", likelyCause: "Carrier or account issue (unconfirmed).", causeConfidence: "possible", recovery: "Use email verification; check the address for typos.", evidence: ["fh-ig"] },
+    { stage: "register", symptom: "App creation spinner runs for 5+ minutes", likelyCause: "Console stall (observed once).", causeConfidence: "possible", recovery: "Refresh; check if the app exists before creating another.", evidence: ["fh-ig"] },
+    { stage: "configure", symptom: "Unified/Business Login setup blocked", likelyCause: "No business portfolio connected.", causeConfidence: "confirmed", recovery: "Create or connect a business portfolio.", evidence: ["fh-ig"] },
+    { stage: "authorize", symptom: "Login returns 'no account found'", likelyCause: "Unconfirmed. Candidates: account isn't professional, tester invite not accepted, or Instagram app ID mixed up with Meta app ID.", causeConfidence: "possible", recovery: "Check each candidate in order. Don't assume wrong credentials without evidence.", escalation: "Meta developer community / support.", evidence: ["fh-ig"] },
+    { stage: "authorize", symptom: "400 'Matching code was not found or was already used'", likelyCause: "Code reused or older than 1 hour.", causeConfidence: "confirmed", recovery: "Restart authorization and exchange immediately once.", evidence: ["ig-login"] },
+  ],
+  alternatives: [
+    { name: "Instagram API with Facebook Login", summary: "Older path via a linked Facebook Page.", limitations: "Needs Page linkage; can't mix with Instagram Login in one app.", when: "You already manage users' Pages." },
+    { name: "Composio managed auth", summary: "Connect through an already-reviewed app if offered.", limitations: "Not your brand; scopes fixed by provider.", when: "Before your own review lands." },
+  ],
+  handoff: {
+    agent: ["Preflight: account types, docs, portfolio", "Generate callback URLs", "Run token exchange and diagnose by stage", "Draft review descriptions and screencast script"],
+    developer: ["Complete phone/email verification", "Create the app and portfolio", "Submit business documents", "Log in as tester", "Record screencasts and submit review"],
+  },
+  openQuestions: [
+    "Root cause of the firsthand 'no account found' login failure.",
+    "Whether Meta credentials obtained for Instagram Login work with Composio's Instagram auth config.",
+  ],
+  evidence: [
+    { id: "ig-review", url: "https://developers.facebook.com/docs/instagram-platform/app-review", publisher: "Meta for Developers", title: "App Review for Instagram API", retrieved: "2026-12-07", claim: "Standard vs Advanced Access; screencast per permission; 1 successful call; web only for Instagram Login.", kind: "documented" },
+    { id: "ig-create", url: "https://developers.facebook.com/docs/instagram-platform/create-an-instagram-app", publisher: "Meta for Developers", title: "Create an Instagram app", retrieved: "2026-12-07", claim: "Business-type app; verified business before publishing; public tester account.", kind: "documented" },
+    { id: "ig-login", url: "https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/business-login.md", publisher: "Meta for Developers", title: "Business Login for Instagram", retrieved: "2026-12-07", claim: "Code valid 1 hour; 60-day long-lived token; scope names; professional accounts.", kind: "documented" },
+    { id: "ig-submit", url: "https://developers.facebook.com/docs/resp-plat-initiatives/individual-processes/app-review/submission-guide", publisher: "Meta for Developers", title: "App Review submission guide", retrieved: "2026-12-07", claim: "Decision within a week; 1080p recordings; unique descriptions; calls within 30 days, logged within 2 days.", kind: "documented" },
+    { id: "ig-faq", url: "https://developers.facebook.com/documentation/resp-plat-initiatives/appreview/FAQs", publisher: "Meta for Developers", title: "App Review FAQs", retrieved: "2026-12-07", claim: "Several weeks possible; common rejection reasons; business verification a few days.", kind: "documented" },
+    { id: "ig-forum", url: "https://communityforums.atmeta.com/questions-and-discussions-26/business-verification-in-review-since-oct-1-2026-22-business-days-blocking-advanced-access-for-an-instagram-publishing-app-181550", publisher: "Meta Community Forums", title: "Business verification in review 22 business days", retrieved: "2026-12-07", claim: "Developer-reported verification delay blocking Advanced Access.", kind: "documented" },
+    { id: "fh-ig", url: "https://developers.facebook.com/", publisher: "Firsthand research", title: "Onboarding attempt, Dec 6 2026", retrieved: "2026-12-06", claim: "SMS failed; email typo fixed; creation hung >5 min; portfolio required at Unified Login; login returned 'no account found'; 0 connections.", kind: "firsthand" },
+  ],
+};

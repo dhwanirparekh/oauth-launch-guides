@@ -1,0 +1,110 @@
+import type { Guide } from "../types";
+
+export const slack: Guide = {
+  id: "slack",
+  version: 1,
+  source: "library",
+  generatedAt: "2026-12-07T18:00:00Z",
+  lastResearched: "2026-12-07",
+  provider: "Slack",
+  product: "Slack Web API (OAuth v2)",
+  website: "https://docs.slack.dev",
+  integrationPath: "Slack app created at api.slack.com/apps, installed via OAuth v2, distributed publicly (unlisted) with optional Slack Marketplace listing.",
+  oauthSupport: "supported",
+  assumptions: [
+    "Your agent acts in other companies' workspaces, so you need public distribution.",
+    "You're building a commercial app. Slack treats unlisted commercial apps differently from internal ones.",
+  ],
+  summary:
+    "Creating a Slack app and installing it in your own workspace takes minutes, and you can share an install link with other workspaces without any review. The catches: you must choose between bot and user tokens, and since May 2025 commercially distributed apps outside the Marketplace get 1 request per minute on conversations.history and replies. Marketplace review lifts that but needs 10 active installs and can take up to 10 weeks.",
+  readiness: {
+    difficulty: 2,
+    difficultyLabel: "Easy to start, harder to scale",
+    rationale:
+      "No review is needed to distribute an unlisted app. Difficulty comes from terminology (bot vs user scopes, 'install' meaning workspace authorization), the read-history rate limit for non-Marketplace apps, and the long Marketplace queue.",
+    time: {
+      activeEffort: "30–60 min to a working install; 0.5–1 day to prepare a Marketplace submission",
+      externalWait: "None for unlisted distribution. Marketplace: preliminary review up to 10 business days, functional review up to 10 weeks.",
+      confidence: "high",
+    },
+    cost: "Free. Some AI/agent surfaces require customers on paid Slack plans.",
+    prerequisites: [
+      { item: "A Slack workspace where you can install apps", why: "Becomes the app's development workspace.", requirement: "required" },
+      { item: "HTTPS redirect URL", why: "Public distribution requires SSL on OAuth redirect URLs and request URLs.", requirement: "conditional", condition: "Public distribution", evidence: ["s-dist"] },
+      { item: "10+ active workspace installs", why: "Minimum to submit to the Marketplace, maintained throughout review.", requirement: "conditional", condition: "Marketplace listing", evidence: ["s-install", "s-review"] },
+      { item: "Landing page, privacy policy, support page", why: "Required for Marketplace review.", requirement: "conditional", condition: "Marketplace listing", evidence: ["s-guidelines"] },
+    ],
+    irreversibleChoices: [
+      "Enabling token management (oauth_config.token_management_enabled) can't be turned off once enabled.",
+    ],
+    blockingDependencies: [
+      "Marketplace submission is blocked until 10 active workspaces have installed the app.",
+      "Token rotation needs a redirect URL configured first (observed).",
+    ],
+  },
+  capabilities: [
+    { id: "post", action: "Post messages as the bot", scopes: ["chat:write"], sensitivity: "basic", approvalImpact: "No review for unlisted distribution." },
+    { id: "channels", action: "List public channels", scopes: ["channels:read"], sensitivity: "basic", approvalImpact: "None." },
+    { id: "history", action: "Read message history in channels", scopes: ["channels:history", "groups:history"], sensitivity: "sensitive", approvalImpact: "Non-Marketplace commercial apps: 1 req/min on conversations.history/replies. Marketplace review expects a clear use case.", evidence: ["s-rate", "s-guidelines"] },
+    { id: "dms", action: "Read or send DMs", scopes: ["im:history", "im:write"], sensitivity: "sensitive", approvalImpact: "Same rate limit and scrutiny as history." },
+    { id: "users", action: "Look up users and emails", scopes: ["users:read", "users:read.email"], sensitivity: "basic", approvalImpact: "Justify email access in review." },
+    { id: "files", action: "Upload files", scopes: ["files:write"], sensitivity: "basic", approvalImpact: "None." },
+    { id: "search", action: "Search messages as the user", scopes: ["search:read (user token)"], sensitivity: "sensitive", approvalImpact: "User-token scopes are returned in review if used unnecessarily.", evidence: ["s-guidelines"] },
+  ],
+  scopesNote: "Bot scopes act as your app; user scopes act as the person who installed it. Prefer bot scopes unless you truly need to act as the user.",
+  terminology: [
+    { concept: "app_registration", providerTerm: "Slack app (api.slack.com/apps)" },
+    { concept: "credentials", providerTerm: "App ID, Client ID, Client Secret, Signing Secret (+ deprecated Verification Token)", note: "Only Client ID/Secret are used for OAuth. Signing Secret verifies incoming requests." },
+    { concept: "scopes", providerTerm: "Bot Token Scopes / User Token Scopes (OAuth & Permissions)" },
+    { concept: "redirect_uri", providerTerm: "Redirect URLs" },
+    { concept: "consent_screen", providerTerm: "Install / 'Add to Slack' screen" },
+    { concept: "authorization", providerTerm: "Install to workspace", note: "Installing authorizes your app in a workspace. It does not install software." },
+    { concept: "tenant", providerTerm: "Workspace (or Enterprise Grid org)" },
+    { concept: "test_users", providerTerm: "Your development workspace" },
+    { concept: "review", providerTerm: "Slack Marketplace review (optional)" },
+    { concept: "token_refresh", providerTerm: "Token rotation (12-hour tokens + refresh token), opt-in" },
+  ],
+  steps: [
+    { id: "s1", stage: "prepare", title: "Pick bot vs user scopes from your use case", detail: "Use the scope mapper. Default to bot scopes.", requirement: "required", expected: "A minimal scope list.", owner: "agent+developer", agentCan: "Map your agent's actions to exact scopes and flag rate-limit exposure.", beginnerTip: "A bot token acts as your app's own user. A user token acts as whoever installed the app." },
+    { id: "s2", stage: "register", title: "Create the app", detail: "Create New App → From scratch (or From a manifest), name it, pick the development workspace.", url: "https://api.slack.com/apps", uiLabels: ["Create New App", "From scratch", "From a manifest"], requirement: "required", expected: "App's Basic Information page with App ID and credentials.", owner: "developer", agentCan: "Generate an app manifest with your scopes and redirect URL so you paste one file." },
+    { id: "s3", stage: "configure", title: "Add redirect URL and scopes", detail: "OAuth & Permissions → Redirect URLs (HTTPS) → Scopes. For Composio, use the callback URL shown in your auth config.", url: "https://api.slack.com/apps", uiLabels: ["OAuth & Permissions", "Redirect URLs", "Bot Token Scopes", "User Token Scopes"], dependsOn: ["s2"], requirement: "required", expected: "Scopes saved; reinstall banner may appear.", owner: "developer" },
+    { id: "s4", stage: "configure", title: "Optional: events, interactivity and token rotation", detail: "Subscribe to bot events (e.g. message.im) only if your agent reacts to Slack activity. Token rotation is opt-in and needs the redirect URL first.", uiLabels: ["Event Subscriptions", "Advanced token security via token rotation"], dependsOn: ["s3"], requirement: "optional", expected: "Request URL verified (if events enabled).", owner: "developer", irreversible: "Token management can't be disabled once enabled.", evidence: ["s-dist", "fh-slack"] },
+    { id: "s5", stage: "authorize", title: "Install to your workspace and test", detail: "Install to Workspace (or run your OAuth flow), then call auth.test and chat.postMessage.", dependsOn: ["s3"], requirement: "required", expected: "auth.test returns ok: true and a message posts.", owner: "agent+developer", agentCan: "Run auth.test and diagnose not_in_channel, missing_scope and similar errors." },
+    { id: "s6", stage: "launch", title: "Activate public distribution", detail: "Manage Distribution → complete the checklist → Activate Public Distribution. Share the install URL.", uiLabels: ["Manage Distribution", "Activate Public Distribution"], dependsOn: ["s5"], requirement: "conditional", condition: "Other workspaces will install", expected: "Shareable install link and Add to Slack button.", owner: "developer", evidence: ["s-dist"] },
+    { id: "s7", stage: "launch", title: "Submit to the Slack Marketplace", detail: "Once 10+ active workspaces have it installed, prepare the listing, privacy policy, support page and per-scope justifications.", url: "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide", dependsOn: ["s6"], requirement: "optional", condition: "You need higher history rate limits or discoverability", expected: "Preliminary review within ~10 business days; functional review up to 10 weeks.", owner: "developer", agentCan: "Pre-check your listing against Slack's guidelines and draft scope justifications.", evidence: ["s-review"] },
+  ],
+  approvals: [
+    { name: "Unlisted public distribution", appliesWhen: "Installing in other workspaces", required: false, artifacts: ["HTTPS redirect URL"], estimate: "Immediate (no review)", blockers: ["Commercial apps: 1 req/min on conversations.history/replies"], evidence: ["s-dist", "s-rate"] },
+    { name: "Slack Marketplace review", appliesWhen: "Listing, or lifting non-Marketplace limits", required: false, artifacts: ["10+ active installs", "Landing page", "Privacy policy", "Support page", "Scope justifications", "AI disclosures if applicable"], estimate: "Up to 10 business days + up to 10 weeks", evidence: ["s-review", "s-install"] },
+  ],
+  rejectionRisks: [
+    { reason: "Scopes requested for features you haven't built yet", prevention: "Only request scopes used by shipped functionality.", kind: "documented", evidence: ["s-review", "s-guidelines"] },
+    { reason: "Unnecessary user-token scopes", prevention: "Use bot scopes where possible and justify any user scope.", kind: "documented", evidence: ["s-guidelines"] },
+    { reason: "Privacy policy missing retention/deletion details or email contact", prevention: "Cover collection, use, retention and deletion, with an email or web form contact.", kind: "documented", evidence: ["s-guidelines"] },
+    { reason: "AI app missing LLM disclosures or training on Slack data", prevention: "Disclose model, retention and residency; never train on Slack data.", kind: "documented", evidence: ["s-guidelines"] },
+    { reason: "Dropping below 10 active installs during review", prevention: "Keep pilot workspaces active (used in the last 28 days).", kind: "documented", evidence: ["s-install"] },
+  ],
+  troubleshooting: [
+    { stage: "authorize", symptom: "bad_redirect_uri", likelyCause: "Redirect URL not registered or not exact.", causeConfidence: "confirmed", recovery: "Add the exact URL under OAuth & Permissions → Redirect URLs." },
+    { stage: "test", symptom: "missing_scope", likelyCause: "Scope added after install; workspace hasn't re-authorized.", causeConfidence: "likely", recovery: "Reinstall the app so the new scope is granted." },
+    { stage: "test", symptom: "not_in_channel", likelyCause: "Bot isn't a member of the channel.", causeConfidence: "confirmed", recovery: "Invite the bot (/invite @app) or add channels:join." },
+    { stage: "test", symptom: "ratelimited on conversations.history (HTTP 429)", likelyCause: "Non-Marketplace commercial app limited to 1 req/min, 15 objects per call.", causeConfidence: "likely", recovery: "Back off using Retry-After; use Events API instead of polling; consider Marketplace.", evidence: ["s-rate"] },
+  ],
+  alternatives: [
+    { name: "Composio managed Slack auth", summary: "Connect via Composio's existing Slack app.", limitations: "App name in Slack is Composio's; rate-limit status depends on their listing.", when: "Prototyping." },
+    { name: "Internal (customer-built) app", summary: "If only your own workspace uses it, don't distribute.", limitations: "Single workspace.", when: "Internal agents. Keeps 50+ req/min history limits." },
+  ],
+  handoff: {
+    agent: ["Generate the app manifest", "Map actions to bot/user scopes", "Run auth.test and decode errors", "Pre-check Marketplace listing and privacy policy"],
+    developer: ["Sign in and create the app", "Click Install / Allow", "Activate public distribution", "Recruit 10 active installs and submit to Marketplace"],
+  },
+  openQuestions: ["Whether apps distributed through partners like Composio count as 'commercially distributed' for rate-limit purposes."],
+  evidence: [
+    { id: "s-dist", url: "https://docs.slack.dev/app-management/distribution/", publisher: "Slack", title: "App lifecycle & distribution", retrieved: "2026-12-07", claim: "Activate Public Distribution checklist; SSL required; token management can't be turned off.", kind: "documented" },
+    { id: "s-rate", url: "https://docs.slack.dev/changelog/2025/05/29/rate-limit-changes-for-non-marketplace-apps", publisher: "Slack", title: "Rate limit changes for non-Marketplace apps", retrieved: "2026-12-07", claim: "Commercial non-Marketplace apps: conversations.history/replies at Tier 1 (1 req/min), 15 objects.", kind: "documented" },
+    { id: "s-review", url: "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide", publisher: "Slack", title: "Marketplace review guide", retrieved: "2026-12-07", claim: "Preliminary review up to 10 business days; functional up to 10 weeks; 10+ active workspaces.", kind: "documented" },
+    { id: "s-install", url: "https://docs.slack.dev/changelog/2026/09/01/slack-marketplace-install-requirement", publisher: "Slack", title: "Marketplace install requirement", retrieved: "2026-12-07", claim: "From July 2026, at least 10 installs maintained throughout review.", kind: "documented" },
+    { id: "s-guidelines", url: "https://docs.slack.dev/slack-marketplace/slack-marketplace-app-guidelines-and-requirements/", publisher: "Slack", title: "Marketplace guidelines and requirements", retrieved: "2026-12-07", claim: "Least-permissive scopes, privacy policy content, AI disclosures, state parameter.", kind: "documented" },
+    { id: "fh-slack", url: "https://api.slack.com/apps", publisher: "Firsthand research", title: "Console exploration, Dec 6 2026", retrieved: "2026-12-06", claim: "Multiple credentials confused setup; token rotation required redirect URL first; bot vs user scope choice unclear.", kind: "firsthand" },
+  ],
+};

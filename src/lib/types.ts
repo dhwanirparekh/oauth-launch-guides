@@ -1,0 +1,187 @@
+// Structured guide schema (PRD §04). Shared by seeded guides and agent-generated guides.
+
+export type EvidenceKind = "firsthand" | "documented" | "inferred" | "unknown";
+export type Owner = "agent" | "developer" | "agent+developer";
+export type Requirement = "required" | "conditional" | "optional";
+export type Difficulty = 1 | 2 | 3 | 4 | 5;
+
+export interface Evidence {
+  id: string;
+  url: string;
+  publisher: string;
+  title: string;
+  retrieved: string; // ISO date
+  claim: string;
+  kind: EvidenceKind;
+}
+
+export interface Step {
+  id: string;
+  stage: "prepare" | "register" | "configure" | "authorize" | "test" | "launch";
+  title: string;
+  detail: string;
+  url?: string;
+  /** Exact console labels the developer will see, where verified. */
+  uiLabels?: string[];
+  dependsOn?: string[];
+  requirement: Requirement;
+  condition?: string;
+  expected: string;
+  owner: Owner;
+  agentCan?: string;
+  /** Extra explanation shown to developers new to OAuth. */
+  beginnerTip?: string;
+  irreversible?: string;
+  evidence?: string[];
+}
+
+export interface Prerequisite {
+  item: string;
+  why: string;
+  requirement: Requirement;
+  condition?: string;
+  evidence?: string[];
+}
+
+export interface TimeEstimate {
+  activeEffort: string; // hands-on developer time
+  externalWait: string; // provider review / verification queues
+  unexpectedDelays?: string; // observed or reported delays
+  confidence: "high" | "medium" | "low";
+  note?: string;
+}
+
+export interface ApprovalTrack {
+  name: string;
+  appliesWhen: string;
+  required: boolean;
+  artifacts: string[];
+  estimate: string;
+  cost?: string;
+  blockers?: string[];
+  evidence?: string[];
+}
+
+export interface Troubleshoot {
+  stage: Step["stage"];
+  symptom: string;
+  likelyCause: string;
+  causeConfidence: "confirmed" | "likely" | "possible";
+  recovery: string;
+  escalation?: string;
+  evidence?: string[];
+}
+
+export interface Alternative {
+  name: string;
+  summary: string;
+  limitations: string;
+  when: string;
+}
+
+export interface Guide {
+  id: string; // stable guide id
+  version: number;
+  source: "library" | "agent";
+  generatedAt: string; // ISO
+  lastResearched: string; // ISO date
+  provider: string;
+  product: string;
+  website?: string;
+  integrationPath: string;
+  oauthSupport: "supported" | "partial" | "unsupported" | "unknown";
+  oauthSupportNote?: string;
+  assumptions: string[];
+  summary: string;
+  readiness: {
+    difficulty: Difficulty;
+    difficultyLabel: string;
+    rationale: string;
+    time: TimeEstimate;
+    cost: string;
+    prerequisites: Prerequisite[];
+    irreversibleChoices: string[];
+    blockingDependencies: string[];
+  };
+  steps: Step[];
+  approvals: ApprovalTrack[];
+  troubleshooting: Troubleshoot[];
+  alternatives: Alternative[];
+  handoff: { agent: string[]; developer: string[] };
+  scopesNote?: string;
+  /** Intent → scope mapping: developer picks what their app will do, we derive minimum scopes. */
+  capabilities: Capability[];
+  /** Provider terms mapped to shared OAuth concepts, so prior integrations transfer. */
+  terminology: Term[];
+  /** Known reasons reviews get rejected, and how to avoid them. */
+  rejectionRisks: RejectionRisk[];
+  openQuestions: string[];
+  evidence: Evidence[];
+}
+
+export interface CatalogApp {
+  slug: string;
+  name: string;
+  domain: string;
+  category: string;
+  auth: string[]; // e.g. OAuth2, API Key
+  guide?: boolean;
+  difficulty?: Difficulty;
+}
+
+export type ConceptKey =
+  | "app_registration"
+  | "credentials"
+  | "scopes"
+  | "redirect_uri"
+  | "consent_screen"
+  | "authorization"
+  | "tenant"
+  | "test_users"
+  | "review"
+  | "token_refresh";
+
+export const CONCEPTS: Record<ConceptKey, { label: string; plain: string }> = {
+  app_registration: { label: "App registration", plain: "The record you create in the provider's console that represents your product." },
+  credentials: { label: "Client credentials", plain: "The client ID (public) and client secret (private) your backend uses to exchange codes for tokens." },
+  scopes: { label: "Permissions / scopes", plain: "The specific data and actions your app asks the user to grant." },
+  redirect_uri: { label: "Redirect URI", plain: "Where the provider sends the user back with an authorization code after consent." },
+  consent_screen: { label: "Consent screen", plain: "The provider page that shows users who you are and what you're asking for." },
+  authorization: { label: "User authorization", plain: "A user granting access to their account, which produces tokens. Saving credentials is not this." },
+  tenant: { label: "Account container", plain: "The workspace, project, team or business that owns the registration or the user's data." },
+  test_users: { label: "Pre-approval testers", plain: "Who can authorize before the provider approves you for the public." },
+  review: { label: "Provider review", plain: "The provider's check before you can serve the public or request sensitive access." },
+  token_refresh: { label: "Token lifetime & refresh", plain: "How long access lasts and how you keep it alive without asking the user again." },
+};
+
+export interface Term {
+  concept: ConceptKey;
+  providerTerm: string;
+  note?: string;
+}
+
+export interface Capability {
+  id: string;
+  action: string; // plain-language: "Read emails"
+  scopes: string[];
+  sensitivity: "basic" | "sensitive" | "restricted";
+  approvalImpact: string;
+  evidence?: string[];
+}
+
+export interface RejectionRisk {
+  reason: string;
+  prevention: string;
+  appliesTo?: string;
+  kind: EvidenceKind;
+  evidence?: string[];
+}
+
+export type ExperienceLevel = "new" | "some" | "expert";
+
+export interface DeveloperProfile {
+  name: string;
+  level: ExperienceLevel;
+  pastIntegrations: string[]; // catalog slugs
+  simulated: boolean;
+}
