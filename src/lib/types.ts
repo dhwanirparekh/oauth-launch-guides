@@ -33,6 +33,15 @@ export interface Step {
   beginnerTip?: string;
   irreversible?: string;
   evidence?: string[];
+  /** Readiness facts that matter on this step: what to have ready, waits, blockers, rejection risks. */
+  notes?: StepNote[];
+}
+
+export interface StepNote {
+  kind: "prereq" | "wait" | "blocker" | "watch";
+  text: string;
+  /** Only relevant when people outside your own team/workspace will connect. */
+  externalOnly?: boolean;
 }
 
 export interface Prerequisite {

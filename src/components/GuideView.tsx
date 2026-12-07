@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import type { AssistContext, Capability, GlanceLine, Guide, Step } from "@/lib/types";
+import type { AssistContext, Capability, GlanceLine, Guide, Step, StepNote } from "@/lib/types";
 import { CONCEPTS } from "@/lib/types";
 import { useProfile, LEVEL_LABEL } from "@/lib/profile";
 import { termFor, appName } from "@/lib/terms";
@@ -9,6 +9,12 @@ import { encodeGuide, guideToMarkdown } from "@/lib/share";
 import { AppIcon, DifficultyMeter, KindBadge, OwnerBadge, ReqBadge, Section, SensBadge } from "./ui";
 import { AgentChat, type AgentRequest } from "./AgentChat";
 
+const NOTE_STYLE: Record<StepNote["kind"], [string, string]> = {
+  prereq: ["Have ready", "!text-info"],
+  wait: ["Wait", "!text-muted"],
+  blocker: ["Blocked by", "!text-warn"],
+  watch: ["Watch out", "!text-bad"],
+};
 const STAGE_LABEL: Record<Step["stage"], string> = {
   prepare: "Prepare",
   register: "Register the app",
@@ -17,6 +23,23 @@ const STAGE_LABEL: Record<Step["stage"], string> = {
   test: "Test",
   launch: "Launch & approval",
 };
+
+const SCOPE_STEP = (st: Step) => /scope mapper|\bmapper\b/i.test(st.detail) || /scopes for your use case/i.test(st.title);
+// Conditional steps that only matter when people outside your own team/workspace connect.
+const EXTERNAL_ONLY = /production|public|beyond your 100|other workspaces|accounts you don't own|marketplace|release|customers/i;
+const isInternalAudience = (a: string) => /just me|own team|team \/ company/i.test(a);
+
+/** Step 1 is always "confirm scopes": use the guide's own scope step, or add one in front of the steps. */
+function withScopeStepFirst(guide: Guide): Step[] {
+  const own = guide.steps.find(SCOPE_STEP);
+  if (own) return [own, ...guide.steps.filter((st) => st !== own)];
+  return [{
+    id: "scopes", stage: "prepare", title: `Confirm the ${guide.provider} scopes for your use case`,
+    detail: "We pre-selected scopes from what you said your agent will do. Untick anything you don't need; fewer scopes mean a faster review.",
+    requirement: "required", expected: "A minimal scope list you're happy with.", owner: "agent+developer",
+    agentCan: "Map your use case to the narrowest scopes and say what review each one triggers.",
+  }, ...guide.steps];
+}
 
 const STOP = new Set(["with", "from", "your", "user", "users", "the", "and", "only", "their", "into", "behalf", "own", "data"]);
 function matchesIntent(c: Capability, intent: string) {
@@ -53,8 +76,10 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const [copied, setCopied] = useState<string | null>(null);
   const [showTips, setShowTips] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
-  const [focus, setFocus] = useState("readiness");
-  const [lastFlow, setLastFlow] = useState("readiness");
+  const allSteps = useMemo(() => withScopeStepFirst(guide), [guide]);
+  const [focus, setFocus] = useState(`step:${allSteps[0].id}`);
+  const [lastFlow, setLastFlow] = useState(`step:${allSteps[0].id}`);
+  const [showAllSteps, setShowAllSteps] = useState(false);
   const [chatRequest, setChatRequest] = useState<{ n: number; step: Step; kind: "do" | "walk" } | undefined>();
   const [audience, setAudience] = useState("");
   useEffect(() => setAudience(new URLSearchParams(window.location.search).get("audience") || localStorage.getItem("olg.audience") || ""), []);
@@ -78,7 +103,17 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
 
   const markDone = (id: string) => { if (!done.includes(id)) toggleDone(id); };
   // The step that embeds the scope mapper (e.g. Gmail's "Confirm the Gmail scopes for your use case").
-  const scopeStep = guide.steps.find((st) => /scope mapper|\bmapper\b/i.test(st.detail) || /scopes for your use case/i.test(st.title));
+  const scopeStep = allSteps[0];
+  // Hide steps that don't apply to this audience (e.g. production review when only your team connects).
+  const internal = isInternalAudience(audience);
+  const hiddenSteps = internal ? allSteps.filter((st) => st.requirement !== "required" && st.condition && EXTERNAL_ONLY.test(st.condition)) : [];
+  const steps = showAllSteps ? allSteps : allSteps.filter((st) => !hiddenSteps.includes(st));
+  // Generated guides without per-step notes: surface rejection risks on the launch steps.
+  const anyNotes = allSteps.some((st) => st.notes?.length);
+  const notesFor = (st: Step) => {
+    const base = st.notes ?? (!anyNotes && st.stage === "launch" ? guide.rejectionRisks.map((x) => ({ kind: "watch" as const, text: `${x.reason}: ${x.prevention}`, externalOnly: true })) : []);
+    return base.filter((n) => !(internal && n.externalOnly));
+  };
   // Select every capability whose scopes are all in the agent's list, then bring the scope mapper on screen.
   const applyScopes = (list: string[]) => {
     const want = new Set(list);
@@ -87,8 +122,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   };
   const showStep = (st: Step) => jump(`step:${st.id}`);
 
-  const required = guide.steps.filter((s) => s.requirement !== "optional");
-  const nextStep = guide.steps.find((s) => s.requirement !== "optional" && !done.includes(s.id));
+  const required = steps.filter((s) => s.requirement !== "optional");
+  const nextStep = steps.find((s) => s.requirement !== "optional" && !done.includes(s.id));
   const pct = required.length ? Math.round((required.filter((s) => done.includes(s.id)).length / required.length) * 100) : 0;
 
   const chosen = guide.capabilities.filter((c) => selected.includes(c.id));
@@ -121,6 +156,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
 
   const r = guide.readiness;
   const help = ([
+    ["readiness", "Timeline and costs"],
     ["scopes", "Scope mapper"],
     ["prereqs", "Prerequisites"],
     ["terms", "Terminology"],
@@ -131,11 +167,11 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     ["evidence", "Sources"],
   ] as const).filter(([id]) => (id === "rejections" ? guide.rejectionRisks.length > 0 : id === "alternatives" ? guide.alternatives.length > 0 : true));
   // The numbered flow: an overview, then each setup step on its own page.
-  const flow = ["readiness", ...guide.steps.map((st) => `step:${st.id}`)];
+  const flow = steps.map((st) => `step:${st.id}`);
   const fi = flow.indexOf(focus);
   const inFlow = fi >= 0;
-  const focusStep = focus.startsWith("step:") ? guide.steps.find((st) => `step:${st.id}` === focus) : undefined;
-  const flowLabel = (id: string) => (id === "readiness" ? "Overview" : `Step ${flow.indexOf(id)}`);
+  const focusStep = focus.startsWith("step:") ? allSteps.find((st) => `step:${st.id}` === focus) : undefined;
+  const flowLabel = (id: string) => `Step ${flow.indexOf(id) + 1}`;
   const show = (id: string) => focus === id;
   const jump = (id: string) => {
     setFocus(id);
@@ -148,14 +184,10 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     <div className="flex">
       {/* Left: section navigation */}
       <nav className="hidden lg:flex flex-col w-[230px] shrink-0 sticky top-0 h-screen overflow-y-auto border-r border-line px-3 py-6 gap-5">
-        <button onClick={() => jump("readiness")}
-          className={`text-left text-[13px] px-2.5 py-1.5 rounded-md border-l-2 ${focus === "readiness" ? "border-accent bg-raised text-fg" : "border-transparent text-muted hover:text-fg"}`}>
-          Overview
-        </button>
         <div>
           <div className="label px-2.5 mb-1.5">Setup steps</div>
           <div className="flex flex-col gap-0.5">
-            {guide.steps.map((st, i) => {
+            {steps.map((st, i) => {
               const active = focus === `step:${st.id}`;
               const isDone = done.includes(st.id);
               return (
@@ -170,6 +202,11 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             })}
           </div>
         </div>
+        {hiddenSteps.length > 0 && (
+          <button className="text-left text-[12px] text-faint hover:text-muted px-2.5 -mt-3" onClick={() => setShowAllSteps((v) => !v)}>
+            {showAllSteps ? "Hide steps you don't need" : `${hiddenSteps.length} production step${hiddenSteps.length > 1 ? "s" : ""} hidden (only you/your team connect). Show`}
+          </button>
+        )}
         <div>
           <div className="label px-2.5 mb-1.5">Need more help?</div>
           <div className="flex flex-col">
@@ -201,14 +238,14 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         </div>
 
         <div ref={scroller} className="flex-1 min-h-0 overflow-y-auto -mx-2 px-2 pb-6">
-        {focus === "readiness" && <p className="text-[15px] leading-relaxed text-fg/90 mb-8">{guide.summary}</p>}
 
         {/* Compact at-a-glance for smaller screens */}
-        {focus === "readiness" && <div className="xl:hidden mb-8">{glance()}</div>}
+        {focusStep && focusStep.id === allSteps[0].id && <div className="xl:hidden mb-8">{glance()}</div>}
 
         <div className="flex flex-col gap-10">
           {/* Readiness */}
-          {show("readiness") && (<Section id="readiness" kicker="Readiness overview" title="Why it takes this long">
+          {show("readiness") && (<Section id="readiness" kicker="Timeline and costs" title="Why it takes this long">
+            <p className="text-[14px] leading-relaxed mb-3">{guide.summary}</p>
             <div className="card p-4 text-[13px] space-y-2">
               <p><span className="text-muted">Why: </span>{r.rationale}</p>
               {r.time.unexpectedDelays && <p><span className="text-warn">Reported delays: </span>{r.time.unexpectedDelays}</p>}
@@ -395,14 +432,14 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
                 <button className="btn btn-ghost h-10 min-w-[150px] !px-5" onClick={() => jump(flow[fi - 1])}>← {flowLabel(flow[fi - 1])}</button>
               ) : <span className="min-w-[150px]" />}
               <span className="flex-1 text-center font-mono text-[12px] text-muted">
-                {focusStep ? `Step ${fi} of ${guide.steps.length}` : `${guide.steps.length} setup steps`}
+                Step {fi + 1} of {steps.length}
               </span>
               <button className="btn btn-primary h-10 min-w-[150px] !px-5" disabled={fi >= flow.length - 1} onClick={() => jump(flow[fi + 1])}>
-                {fi < flow.length - 1 ? (fi === 0 ? "Start step 1" : flowLabel(flow[fi + 1])) : "Last step"} →
+                {fi < flow.length - 1 ? flowLabel(flow[fi + 1]) : "Last step"} →
               </button>
             </>
           ) : (
-            <button className="btn btn-ghost h-10 min-w-[150px] !px-5" onClick={() => jump(lastFlow)}>← Back to {flowLabel(lastFlow).toLowerCase() === "overview" ? "overview" : flowLabel(lastFlow)}</button>
+            <button className="btn btn-ghost h-10 min-w-[150px] !px-5" onClick={() => jump(lastFlow)}>← Back to {flow.includes(lastFlow) ? flowLabel(lastFlow) : "steps"}</button>
           )}
         </div>
       </div>
@@ -468,12 +505,13 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
 
   function stepPage(s: Step) {
     const isDone = done.includes(s.id);
-    const n = guide.steps.indexOf(s) + 1;
+    const n = steps.indexOf(s) + 1;
+    const notes = notesFor(s);
     const agentDoable = s.owner !== "developer" && !!s.agentCan;
     return (
       <section id={`step-${s.id}`} className="flex flex-col gap-4">
         <div>
-          <div className="label mb-1">Step {n} of {guide.steps.length} · {STAGE_LABEL[s.stage]}</div>
+          <div className="label mb-1">Step {n} of {steps.length} · {STAGE_LABEL[s.stage]}</div>
           <h2 className="text-[20px] font-semibold tracking-tight">{s.title}</h2>
           <div className="flex flex-wrap items-center gap-2 mt-2">
             <OwnerBadge owner={s.owner} />
@@ -489,11 +527,21 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           </div>
         )}
         {s.irreversible && <div className="rounded-lg border border-bad/30 bg-bad-bg p-3 text-[13px] text-bad">Can't be undone: {s.irreversible}</div>}
+        {notes.length > 0 && (
+          <ul className="flex flex-col gap-1.5">
+            {notes.map((nt) => (
+              <li key={nt.text} className="flex gap-2.5 text-[13px] leading-snug">
+                <span className={`label shrink-0 w-[74px] pt-[2px] ${NOTE_STYLE[nt.kind][1]}`}>{NOTE_STYLE[nt.kind][0]}</span>
+                <span>{nt.text}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         {showTips && s.beginnerTip && <div className="text-[13px] rounded-lg bg-info-bg text-info px-3 py-2">New to this? {s.beginnerTip}</div>}
         <div className="card p-3 text-[13px] flex flex-col gap-1">
           <div><span className="text-muted">Done when: </span>{s.expected}</div>
           {s.dependsOn && s.dependsOn.length > 0 && (
-            <div className="text-muted">After: {s.dependsOn.map((d) => { const i = guide.steps.findIndex((x) => x.id === d); return i >= 0 ? `step ${i + 1}` : d; }).join(", ")}</div>
+            <div className="text-muted">After: {s.dependsOn.map((d) => { const i = steps.findIndex((x) => x.id === d); return i >= 0 ? `step ${i + 1}` : d; }).join(", ")}</div>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -535,20 +583,20 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
       <div className="flex flex-col gap-4">
         <div className="label">At a glance</div>
         <div className="card p-4 flex flex-col gap-3 text-[13px]">
-          <div className="flex items-center justify-between"><span className="text-muted">Difficulty</span><DifficultyMeter value={r.difficulty} /></div>
+          <div className="flex items-center justify-between"><span className="label">Difficulty</span><DifficultyMeter value={r.difficulty} /></div>
           <div className="font-medium -mt-1">{r.difficultyLabel}</div>
           <GlanceList title="Your effort" lines={r.time.effortLines} fallback={r.time.activeEffort} />
           <GlanceList title={`Waiting on ${guide.provider}`} lines={r.time.waitLines} fallback={r.time.externalWait} />
         </div>
         <div className="card p-4 text-[13px]">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-muted">Your setup</span>
+            <span className="label">Your setup</span>
             <span className="font-mono text-[12px]">{required.filter((s) => done.includes(s.id)).length}/{required.length} steps</span>
           </div>
           <div className="h-1.5 bg-raised rounded mb-3"><div className="h-1.5 bg-accent rounded" style={{ width: `${pct}%` }} /></div>
           {nextStep ? (
             <>
-              <div className="text-muted text-[12px] mb-0.5">Next action</div>
+              <div className="label mb-1">Next action</div>
               <button className="text-left font-medium hover:underline" onClick={() => jump(`step:${nextStep.id}`)}>
                 {nextStep.title}
               </button>
@@ -658,7 +706,7 @@ function GlanceList({ title, lines, fallback }: { title: string; lines?: GlanceL
   const rows = lines?.length ? lines : fallback.split(/;\s*/).filter(Boolean).map((v) => ({ label: "", value: v.trim() }));
   return (
     <div className="pt-3 border-t border-line">
-      <div className="text-muted text-[12px] mb-1.5">{title}</div>
+      <div className="label mb-1.5">{title}</div>
       <div className="flex flex-col gap-1">
         {rows.map((l, i) => (
           <div key={i} className="flex items-baseline justify-between gap-3">

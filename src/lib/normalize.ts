@@ -98,6 +98,10 @@ export function normalizeGuide(input: unknown, query: string): { ok: true; guide
       expected: str(s.expected), owner: oneOf(s.owner, ["agent", "developer", "agent+developer"] as const, "developer"),
       agentCan: str(s.agentCan) || undefined, beginnerTip: str(s.beginnerTip) || undefined,
       irreversible: str(s.irreversible) || undefined, evidence: refs(s.evidence),
+      notes: arr<Record<string, unknown>>(s.notes)
+        .filter((n) => n && typeof n === "object" && typeof n.text === "string" && n.text.trim())
+        .map((n) => ({ kind: oneOf(n.kind, ["prereq", "wait", "blocker", "watch"] as const, "watch"), text: str(n.text).slice(0, 300), externalOnly: n.externalOnly === true }))
+        .slice(0, 5),
     })),
     approvals: arr(g.approvals).map((a) => ({
       name: str(a.name), appliesWhen: str(a.appliesWhen), required: Boolean(a.required),
