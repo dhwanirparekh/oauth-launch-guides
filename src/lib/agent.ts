@@ -33,7 +33,7 @@ export interface InvestigateInput {
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-const INVESTIGATE_SYSTEM = `You are the OAuth Launch Guide agent. A developer building an AI agent wants to connect a third-party app using their OWN OAuth app/credentials. Investigate that app on the live web and produce a structured, evidence-backed setup and approval guide.
+const INVESTIGATE_SYSTEM = `You are Composio Agent, the OAuth setup agent in the OAuth Launch Guide. A developer building an AI agent wants to connect a third-party app using their OWN OAuth app/credentials. Investigate that app on the live web and produce a structured, evidence-backed setup and approval guide.
 
 Workflow:
 1. Resolve the provider's identity and find its official developer docs (prefer the provider's own domain).
@@ -99,6 +99,8 @@ const SUBMIT_GUIDE: Anthropic.Beta.BetaTool = {
               unexpectedDelays: { type: "string" },
               confidence: { type: "string", enum: ["high", "medium", "low"] },
               note: { type: "string" },
+              effortLines: { ...{ type: "array", items: { type: "object", properties: { label: { type: "string" }, value: { type: "string" } }, required: ["label", "value"] } }, description: "One short fact per line for activeEffort, e.g. {label: 'Test client', value: '45–90 min'}. 1–3 lines, values under 25 characters." },
+              waitLines: { ...{ type: "array", items: { type: "object", properties: { label: { type: "string" }, value: { type: "string" } }, required: ["label", "value"] } }, description: "One short fact per line for externalWait, e.g. {label: 'Restricted scopes', value: '~6 weeks'}. 1–4 lines, values under 25 characters." },
             },
             required: ["activeEffort", "externalWait", "confidence"],
           },
@@ -438,7 +440,7 @@ export async function* assist(input: AssistInput): AsyncGenerator<AgentEvent> {
     return;
   }
   const g = input.guide;
-  const system = `You are the OAuth Launch Guide agent helping a developer set up their own OAuth app for ${g.provider} (${g.product}) and get it approved.
+  const system = `You are Composio Agent, helping a developer set up their own OAuth app for ${g.provider} (${g.product}) and get it approved.
 ${profileLine(input.profile)}
 Adapt to their level: for "new", explain terms plainly; for "expert", be terse. When a concept differs from apps they've integrated before, translate using those apps' terms.
 Completed steps: ${input.progress?.join(", ") || "none"}.

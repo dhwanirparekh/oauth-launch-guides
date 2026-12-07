@@ -66,7 +66,7 @@ export function AgentChat({ guide, done, autoSend, pinned }: { guide: Guide; don
   return (
     <div className="flex flex-col flex-1 min-h-0">
       <div className="px-4 py-3 border-b border-line">
-        <div className="font-medium text-[14px]">✦ Ask the agent</div>
+        <div className="font-medium text-[14px]">✦ Composio Agent</div>
         <div className="text-[12px] text-muted">Blockers, scopes, review prep for {guide.provider}. Don't paste secrets.</div>
       </div>
       {pinned}

@@ -25,6 +25,8 @@ export const canva: Guide = {
     time: {
       activeEffort: "30–60 min to credentials and a test authorization; a few hours to prepare a review submission",
       externalWait: "Unknown. Canva says review duration depends on complexity and feedback rounds.",
+      effortLines: [{ label: "Test authorization", value: "30–60 min" }, { label: "Review prep", value: "A few hours" }],
+      waitLines: [{ label: "Review", value: "Unknown, varies" }],
       confidence: "low",
       note: "No published SLA. Treat as days to weeks.",
     },

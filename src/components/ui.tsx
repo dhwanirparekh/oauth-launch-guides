@@ -38,9 +38,9 @@ export function DifficultyMeter({ value, compact }: { value: Difficulty; compact
 
 export function OwnerBadge({ owner }: { owner: Owner }) {
   const map = {
-    agent: ["Agent does this", "bg-accent-bg text-accent"],
+    agent: ["Composio Agent does this", "bg-accent-bg text-accent"],
     developer: ["You do this", "bg-warn-bg text-warn"],
-    "agent+developer": ["Agent helps, you confirm", "bg-info-bg text-info"],
+    "agent+developer": ["Composio Agent helps, you confirm", "bg-info-bg text-info"],
   } as const;
   const [label, cls] = map[owner];
   return <span className={`chip ${cls}`}>{label}</span>;

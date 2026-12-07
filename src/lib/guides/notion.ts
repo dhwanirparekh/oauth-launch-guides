@@ -25,6 +25,8 @@ export const notion: Guide = {
     time: {
       activeEffort: "20–45 min to first authorized call",
       externalWait: "None to go live. Optional Marketplace listing review: 5–10 business days.",
+      effortLines: [{ label: "First API call", value: "20–45 min" }],
+      waitLines: [{ label: "Going live", value: "None" }, { label: "Marketplace (optional)", value: "5–10 business days" }],
       confidence: "high",
     },
     cost: "Free.",

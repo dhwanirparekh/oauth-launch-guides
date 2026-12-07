@@ -118,12 +118,12 @@ export function InvestigateRun() {
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             {running && <span className="w-2 h-2 rounded-full bg-accent pulse" />}
-            <span className="font-medium">{running ? "Agent is researching official docs…" : error ? "Investigation stopped" : "Starting…"}</span>
+            <span className="font-medium">{running ? "Composio Agent is researching official docs…" : error ? "Investigation stopped" : "Starting…"}</span>
           </div>
           <span className="text-[12px] text-muted font-mono">{elapsed}s · {searches} searches · {pages} pages</span>
         </div>
         {log.length > 0 ? Log : <p className="text-muted text-[13px]">Finding the provider's developer docs…</p>}
-        {running && <p className="text-[12px] text-faint mt-4">Usually 1–3 minutes. The agent reads docs only. It never signs in to consoles or creates accounts.</p>}
+        {running && <p className="text-[12px] text-faint mt-4">Usually 1–3 minutes. Composio Agent reads docs only. It never signs in to consoles or creates accounts.</p>}
       </div>
       {error && (
         <div className="rounded-lg border border-bad/30 bg-bad-bg p-4 mt-4 text-[13px]">

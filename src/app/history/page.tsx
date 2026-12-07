@@ -11,7 +11,7 @@ export default function Page() {
   return (
     <div className="max-w-[860px] px-6 lg:px-10 py-8">
       <h1 className="text-[20px] font-semibold mb-1">My guides</h1>
-      <p className="text-muted text-[13px] mb-5">Guides the agent generated for you in this browser.</p>
+      <p className="text-muted text-[13px] mb-5">Guides Composio Agent generated for you in this browser.</p>
       {items.length === 0 ? (
         <div className="card p-6 text-muted">Nothing yet. <Link className="link" href="/">Investigate an app</Link>.</div>
       ) : (

@@ -25,6 +25,8 @@ export const instagram: Guide = {
     time: {
       activeEffort: "1–3 hours to a test token if onboarding goes smoothly; 0.5–1 day to record screencasts and write review notes",
       externalWait: "Business verification: 'a few days' per Meta, often longer; App Review: 'within a week' to 'several weeks' per Meta",
+      effortLines: [{ label: "Test token", value: "1–3 hours" }, { label: "Review prep", value: "0.5–1 day" }],
+      waitLines: [{ label: "Business verification", value: "A few days+" }, { label: "App Review", value: "1 to several weeks" }],
       unexpectedDelays: "We saw app creation hang for over 5 minutes (a refresh fixed it). Oct 2026 forum threads report business verification stuck for 20+ business days.",
       confidence: "low",
     },

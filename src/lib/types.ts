@@ -49,6 +49,14 @@ export interface TimeEstimate {
   unexpectedDelays?: string; // observed or reported delays
   confidence: "high" | "medium" | "low";
   note?: string;
+  /** Scannable one-fact-per-line versions of activeEffort / externalWait for the at-a-glance panel. */
+  effortLines?: GlanceLine[];
+  waitLines?: GlanceLine[];
+}
+
+export interface GlanceLine {
+  label: string; // e.g. "Test client"
+  value: string; // e.g. "45–90 min"
 }
 
 export interface ApprovalTrack {

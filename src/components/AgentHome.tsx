@@ -30,7 +30,7 @@ export function AgentHome() {
 
   return (
     <div className="max-w-[860px] mx-auto px-6 py-14">
-      <div className="label mb-3">OAuth setup agent</div>
+      <div className="label mb-3">✦ Composio Agent · OAuth setup</div>
       <h1 className="text-[30px] font-semibold tracking-tight leading-tight">Which app does your agent need to connect to?</h1>
       <p className="text-muted mt-2 text-[15px]">
         Tell me the app and what your agent will do with it. I'll work out the scopes, the setup steps, how long approval takes and where you'll need to step in.

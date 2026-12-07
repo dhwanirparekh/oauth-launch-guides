@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import type { Capability, Guide, Step } from "@/lib/types";
+import type { Capability, GlanceLine, Guide, Step } from "@/lib/types";
 import { CONCEPTS } from "@/lib/types";
 import { useProfile, LEVEL_LABEL } from "@/lib/profile";
 import { termFor, appName } from "@/lib/terms";
@@ -118,7 +118,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     ["rejections", "Avoid rejection"],
     ["troubleshooting", "Troubleshooting"],
     ["alternatives", "Alternatives"],
-    ["handoff", "Agent vs you"],
+    ["handoff", "Composio Agent vs you"],
     ["evidence", "Sources"],
   ];
 
@@ -416,7 +416,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
                 </div>
               ))}
             </div>
-            <p className="text-[12px] text-muted mt-2">Not listed? Describe it to the agent on the right.</p>
+            <p className="text-[12px] text-muted mt-2">Not listed? Describe it to Composio Agent.</p>
           </Section>)}
 
           {show("alternatives") && guide.alternatives.length > 0 && (
@@ -435,16 +435,16 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           )}
 
           {/* Handoff */}
-          {show("handoff") && (<Section id="handoff" kicker="Human handoff" title="What the agent does, and where you take over">
+          {show("handoff") && (<Section id="handoff" kicker="Human handoff" title="What Composio Agent does, and where you take over">
             <div className="grid sm:grid-cols-2 gap-3">
               <div className="card p-4">
-                <div className="label mb-2 !text-accent">✦ Agent</div>
+                <div className="label mb-2 !text-accent">✦ Composio Agent</div>
                 <ul className="text-[13px] space-y-1.5 list-disc pl-4">{guide.handoff.agent.map((x) => <li key={x}>{x}</li>)}</ul>
               </div>
               <div className="card p-4">
                 <div className="label mb-2 !text-warn">You</div>
                 <ul className="text-[13px] space-y-1.5 list-disc pl-4">{guide.handoff.developer.map((x) => <li key={x}>{x}</li>)}</ul>
-                <p className="text-[12px] text-muted mt-3">The agent never signs in for you, handles MFA, accepts legal terms, or sees your secrets.</p>
+                <p className="text-[12px] text-muted mt-3">Composio Agent never signs in for you, handles MFA, accepts legal terms, or sees your secrets.</p>
               </div>
             </div>
           </Section>)}
@@ -522,8 +522,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         <div className="card p-4 flex flex-col gap-3 text-[13px]">
           <div className="flex items-center justify-between"><span className="text-muted">Difficulty</span><DifficultyMeter value={r.difficulty} /></div>
           <div className="font-medium -mt-1">{r.difficultyLabel}</div>
-          <div><div className="text-muted text-[12px]">Your effort</div>{r.time.activeEffort}</div>
-          <div><div className="text-muted text-[12px]">Waiting on {guide.provider}</div>{r.time.externalWait}</div>
+          <GlanceList title="Your effort" lines={r.time.effortLines} fallback={r.time.activeEffort} />
+          <GlanceList title={`Waiting on ${guide.provider}`} lines={r.time.waitLines} fallback={r.time.externalWait} />
         </div>
         <div className="card p-4 text-[13px]">
           <div className="flex items-center justify-between mb-2">
@@ -590,7 +590,7 @@ function FloatingChat({ guide, done, nextStep, intent, onDone }: { guide: Guide;
         <div className={`flex flex-wrap gap-2 ${compact ? "mt-2" : "mt-3"}`}>
           {agentDoable ? (
             <button className={`btn btn-primary ${compact ? "!py-1 !text-[12px]" : ""}`} onClick={() => ask(`Do this step for me now: "${nextStep.title}". ${nextStep.agentCan}.${useCase} Give me the finished output, then tell me exactly what I need to confirm or do myself.`)}>
-              Let the agent do it
+              Let Composio Agent do it
             </button>
           ) : (
             <button className={`btn btn-primary ${compact ? "!py-1 !text-[12px]" : ""}`} onClick={() => ask(`Walk me through this step: "${nextStep.title}". What exactly do I click, and what should I watch out for?${useCase}`)}>
@@ -599,7 +599,7 @@ function FloatingChat({ guide, done, nextStep, intent, onDone }: { guide: Guide;
           )}
           <button className={`btn btn-ghost ${compact ? "!py-1 !text-[12px]" : ""}`} onClick={() => { onDone(nextStep.id); setNudge(false); }}>Mark done</button>
         </div>
-        {!agentDoable && !compact && <p className="text-[11px] text-faint mt-2">This step needs you (sign-in, verification or a submission). The agent can guide you.</p>}
+        {!agentDoable && !compact && <p className="text-[11px] text-faint mt-2">This step needs you (sign-in, verification or a submission). Composio Agent can guide you.</p>}
       </>
     );
   }
@@ -620,10 +620,28 @@ function FloatingChat({ guide, done, nextStep, intent, onDone }: { guide: Guide;
       )}
 
       <button onClick={() => { setOpen((v) => !v); setNudge(false); }} className="fixed z-30 bottom-5 right-5 btn btn-primary shadow-lg !rounded-full !px-4 !py-2.5">
-        {open ? "Minimize" : "✦ Ask the agent"}
+        {open ? "Minimize" : "✦ Ask Composio Agent"}
         {!open && !nudge && nextStep && <span className="w-2 h-2 rounded-full bg-accent" />}
       </button>
     </>
+  );
+}
+
+/** One fact per line: muted label on the left, value on the right. Falls back to splitting free text on ";". */
+function GlanceList({ title, lines, fallback }: { title: string; lines?: GlanceLine[]; fallback: string }) {
+  const rows = lines?.length ? lines : fallback.split(/;\s*/).filter(Boolean).map((v) => ({ label: "", value: v.trim() }));
+  return (
+    <div className="pt-3 border-t border-line">
+      <div className="text-muted text-[12px] mb-1.5">{title}</div>
+      <div className="flex flex-col gap-1">
+        {rows.map((l, i) => (
+          <div key={i} className="flex items-baseline justify-between gap-3">
+            {l.label && <span className="text-muted text-[12.5px] truncate">{l.label}</span>}
+            <span className={`font-medium text-[13px] ${l.label ? "text-right shrink-0" : ""}`}>{l.value}</span>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 

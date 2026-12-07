@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { BrandMark } from "@/components/BrandMark";
 
 const NAV = [
-  { href: "/", label: "Agent", icon: "✦" },
+  { href: "/", label: "Composio Agent", icon: "✦" },
   { href: "/apps", label: "App Library", icon: "▦" },
   { href: "/history", label: "My Guides", icon: "≡" },
   { href: "/profile", label: "Developer Profile", icon: "◉" },

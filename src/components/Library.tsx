@@ -80,7 +80,7 @@ export function Library() {
         </div>
         <Link href="/" className="card p-3 text-[13px] hover:bg-raised">
           <div className="font-medium">Not listed?</div>
-          <div className="text-muted">Ask the agent to investigate any app →</div>
+          <div className="text-muted">Ask Composio Agent to investigate any app →</div>
         </Link>
       </aside>
     </div>

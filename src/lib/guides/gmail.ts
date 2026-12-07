@@ -26,6 +26,8 @@ export const gmail: Guide = {
     time: {
       activeEffort: "45–90 min to a working test client; 1–3 days of prep (homepage, privacy policy, demo video, scope justifications) before submitting",
       externalWait: "Brand verification ~2–3 business days; sensitive scopes ~10 business days; restricted scopes ~6 weeks (Google's estimates), plus the security assessment",
+      effortLines: [{ label: "Test client", value: "45–90 min" }, { label: "Production prep", value: "1–3 days" }],
+      waitLines: [{ label: "Brand check", value: "~2–3 days" }, { label: "Sensitive scopes", value: "~10 days" }, { label: "Restricted scopes", value: "~6 weeks" }, { label: "Security assessment", value: "Extra, varies" }],
       unexpectedDelays: "Developer forum threads from Sept–Oct 2026 report verifications pending for many weeks with no Trust & Safety email.",
       confidence: "medium",
       note: "Google labels its timelines as estimates, not guarantees.",

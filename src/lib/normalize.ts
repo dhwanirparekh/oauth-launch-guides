@@ -4,6 +4,14 @@ import { CONCEPTS } from "./types";
 type AnyObj = Record<string, unknown>;
 const arr = <T = AnyObj>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 const str = (v: unknown, d = ""): string => (typeof v === "string" ? v : d);
+const lines = (v: unknown) => {
+  if (!Array.isArray(v)) return undefined;
+  const out = v
+    .filter((x): x is Record<string, unknown> => !!x && typeof x === "object")
+    .map((x) => ({ label: str(x.label).trim(), value: str(x.value).trim() }))
+    .filter((x) => x.label && x.value);
+  return out.length ? out : undefined;
+};
 const oneOf = <T extends string>(v: unknown, opts: readonly T[], d: T): T => (opts.includes(v as T) ? (v as T) : d);
 
 export function slugId(name: string) {
@@ -62,6 +70,8 @@ export function normalizeGuide(input: unknown, query: string): { ok: true; guide
         unexpectedDelays: str(t.unexpectedDelays) || undefined,
         confidence: oneOf(t.confidence, ["high", "medium", "low"] as const, "low"),
         note: str(t.note) || undefined,
+        effortLines: lines(t.effortLines),
+        waitLines: lines(t.waitLines),
       },
       cost: str(r.cost, "Unknown"),
       prerequisites: arr(r.prerequisites).map((p) => ({
