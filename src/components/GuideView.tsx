@@ -7,7 +7,7 @@ import { useProfile } from "@/lib/profile";
 import { termFor, appName } from "@/lib/terms";
 import { encodeGuide, guideToMarkdown } from "@/lib/share";
 import { AppIcon, DifficultyMeter, KindBadge, ReqBadge, Section, SensBadge } from "./ui";
-import { AgentChat, type AgentRequest } from "./AgentChat";
+import { AgentChat, type AgentRequest, type AgentStatus } from "./AgentChat";
 
 const NOTE_STYLE: Record<StepNote["kind"], [string, string]> = {
   prereq: ["Have ready", "!text-info"],
@@ -478,7 +478,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
       <FloatingChat guide={guide} done={done} onDone={markDone}
         nextStep={focusStep && !done.includes(focusStep.id) ? focusStep : nextStep}
         context={{ intent: useCase, audience, selectedScopes: scopes, section: focus, stepId: focusStep?.id }}
-        quietStepId={scopeStep.id} request={chatRequest} onShowStep={showStep} onApplyScopes={applyScopes} />
+        request={chatRequest} onShowStep={showStep} onApplyScopes={applyScopes} />
     </div>
   );
 
@@ -702,24 +702,24 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   }
 }
 
-function FloatingChat({ guide, done, nextStep, onDone, context, request, quietStepId, onShowStep, onApplyScopes }: {
+function FloatingChat({ guide, done, nextStep, onDone, context, request, onShowStep, onApplyScopes }: {
   guide: Guide; done: string[]; nextStep?: Step; onDone: (id: string) => void; context: AssistContext;
   request?: { n: number; step: Step; kind: "do" | "walk" | "stuck" };
-  /** No pop-up for this step: the page itself is the action (e.g. confirming scopes). */
-  quietStepId?: string;
   onShowStep: (s: Step) => void; onApplyScopes: (scopes: string[]) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [nudge, setNudge] = useState(false);
-  const [dismissed, setDismissed] = useState<string | null>(null);
+  // No pop-up by default. It appears only when Composio Agent is waiting on the user's answer;
+  // when the agent finished something on its own, a quiet "done" note shows instead.
+  const [status, setStatus] = useState<AgentStatus | null>(null);
+  const [seen, setSeen] = useState(0);
   const [autoSend, setAutoSend] = useState<AgentRequest | undefined>();
-
-  // Pop up with the next step shortly after the guide opens, and again whenever the next step changes.
+  const unseen = status && status.n !== seen && !open ? status : null;
   useEffect(() => {
-    if (!nextStep || dismissed === nextStep.id || nextStep.id === quietStepId) return;
-    const t = setTimeout(() => setNudge(true), 1200);
+    if (unseen?.kind !== "done") return;
+    const t = setTimeout(() => setSeen(unseen.n), 6000);
     return () => clearTimeout(t);
-  }, [nextStep, dismissed, quietStepId]);
+  }, [unseen]);
+  const onStatus = (s: AgentStatus | null) => { setStatus(s); if (open && s) setSeen(s.n); };
 
   const ask = (step: Step, kind: "do" | "walk" | "stuck") => {
     onShowStep(step);
@@ -729,7 +729,6 @@ function FloatingChat({ guide, done, nextStep, onDone, context, request, quietSt
       ? { display: `I'm stuck on: ${step.title}`, text: `I'm stuck on step ${step.id} ("${step.title}"). Ask me for the exact error or symptom if you need it, otherwise give the most likely cause and the fix, using the guide's troubleshooting entries.` }
       : { display: `Walk me through: ${step.title}`, text: `Walk me through step ${step.id} ("${step.title}"): exactly what to click, and the one thing most likely to go wrong.` };
     setAutoSend((prev) => ({ id: (prev?.id ?? 0) + 1, ...req }));
-    setNudge(false);
     setOpen(true);
   };
   // Buttons on the step page ask through here too, so everything lands in one conversation.
@@ -758,7 +757,7 @@ function FloatingChat({ guide, done, nextStep, onDone, context, request, quietSt
               Walk me through it
             </button>
           )}
-          <button className={`btn btn-ghost ${compact ? "!py-1 !text-[12px]" : ""}`} onClick={() => { onDone(nextStep.id); setNudge(false); }}>Mark done</button>
+          <button className={`btn btn-ghost ${compact ? "!py-1 !text-[12px]" : ""}`} onClick={() => onDone(nextStep.id)}>Mark done</button>
         </div>
         {!agentDoable && !compact && <p className="text-[11px] text-faint mt-2">This step needs you (sign-in, verification or a submission). Composio Agent can guide you.</p>}
       </>
@@ -770,19 +769,27 @@ function FloatingChat({ guide, done, nextStep, onDone, context, request, quietSt
       {/* Keep the chat mounted so the conversation survives minimizing. */}
       <div className={`${open ? "flex" : "hidden"} fixed z-30 inset-0 sm:inset-auto sm:bottom-20 sm:right-5 sm:w-[400px] sm:h-[600px] sm:max-h-[calc(100vh-110px)] bg-panel sm:rounded-xl border border-line-strong shadow-2xl flex-col overflow-hidden`}>
         <button className="absolute top-2.5 right-3 text-muted hover:text-fg text-[18px] leading-none" onClick={() => setOpen(false)} aria-label="Minimize">–</button>
-        <AgentChat guide={guide} done={done} autoSend={autoSend} context={context} onDone={onDone} onApplyScopes={onApplyScopes} pinned={nextStep ? <div className="px-4 py-3 border-b border-line bg-raised/40 text-[13px]">{nextCard(true)}</div> : null} />
+        <AgentChat guide={guide} done={done} autoSend={autoSend} context={context} onDone={onDone} onApplyScopes={onApplyScopes} onStatus={onStatus} pinned={nextStep ? <div className="px-4 py-3 border-b border-line bg-raised/40 text-[13px]">{nextCard(true)}</div> : null} />
       </div>
 
-      {!open && nudge && nextStep && (
+      {unseen?.kind === "waiting" && (
         <div className="fixed z-30 bottom-20 right-5 w-[340px] bg-panel border border-line-strong rounded-xl shadow-2xl p-4 text-[13px]">
-          <button className="absolute top-2 right-3 text-muted hover:text-fg" aria-label="Dismiss" onClick={() => { setNudge(false); setDismissed(nextStep.id); }}>×</button>
-          {nextCard(false)}
+          <button className="absolute top-2 right-3 text-muted hover:text-fg" aria-label="Dismiss" onClick={() => setSeen(unseen.n)}>×</button>
+          <div className="label mb-1.5">✦ Composio Agent needs your input</div>
+          <div className="font-medium text-[14px] pr-4 line-clamp-3">{unseen.question}</div>
+          <button className="btn btn-primary mt-3" onClick={() => { setOpen(true); setSeen(unseen.n); }}>Answer</button>
         </div>
       )}
+      {unseen?.kind === "done" && (
+        <button onClick={() => { setOpen(true); setSeen(unseen.n); }}
+          className="fixed z-30 bottom-[72px] right-5 max-w-[340px] text-left bg-panel border border-line rounded-lg shadow-md px-3 py-2 text-[12.5px] text-muted hover:text-fg">
+          <span className="text-[#22c55e]">✓</span> Done: <span className="text-fg">{unseen.headline}</span>
+        </button>
+      )}
 
-      <button onClick={() => { setOpen((v) => !v); setNudge(false); }} className="fixed z-30 bottom-5 right-5 btn btn-primary shadow-lg !rounded-full !px-4 !py-2.5">
+      <button onClick={() => { setOpen((v) => !v); if (status) setSeen(status.n); }} className="fixed z-30 bottom-5 right-5 btn btn-primary shadow-lg !rounded-full !px-4 !py-2.5">
         {open ? "Minimize" : "✦ Ask Composio Agent"}
-        {!open && !nudge && nextStep && <span className="w-2 h-2 rounded-full bg-accent" />}
+        {unseen?.kind === "waiting" && <span className="w-2 h-2 rounded-full bg-accent" />}
       </button>
     </>
   );
