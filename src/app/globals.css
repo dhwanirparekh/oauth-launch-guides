@@ -52,7 +52,7 @@ body { font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif
 .link:hover { text-decoration: underline; }
 .card { background: var(--color-panel); border: 1px solid var(--color-line); border-radius: 8px; }
 .label { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--color-muted); }
-.btn { display:inline-flex; align-items:center; gap:6px; border-radius:6px; padding:7px 12px; font-size:13px; font-weight:500; transition: background .15s, border-color .15s; }
+.btn { display:inline-flex; align-items:center; justify-content:center; text-align:center; white-space:nowrap; gap:6px; border-radius:6px; padding:7px 12px; font-size:13px; font-weight:500; transition: background .15s, border-color .15s; }
 .btn-primary { background: var(--primary); color: var(--primary-fg); }
 .btn-primary:hover { background: var(--primary-hover); }
 .btn-primary:disabled { background: var(--line-strong); color: var(--muted); }

@@ -161,8 +161,10 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
               return (
                 <button key={st.id} onClick={() => jump(`step:${st.id}`)}
                   className={`flex items-start gap-2 text-left text-[13px] px-2.5 py-1.5 rounded-md border-l-2 ${active ? "border-accent bg-raised text-fg" : "border-transparent text-muted hover:text-fg"}`}>
-                  <span className={`mt-[1px] w-[18px] h-[18px] shrink-0 rounded-full grid place-items-center text-[10px] font-mono ${isDone ? "bg-ok text-bg" : "border border-line-strong"}`}>{isDone ? "✓" : i + 1}</span>
-                  <span className={`leading-snug ${st.requirement === "optional" ? "italic" : ""}`}>{st.title}</span>
+                  <span className={`mt-[1px] w-[18px] h-[18px] shrink-0 rounded-full grid place-items-center text-[10px] font-mono ${isDone ? "bg-[#22c55e] text-white" : "border border-line-strong"}`} aria-label={isDone ? "Done" : undefined}>
+                    {isDone ? <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8.5l3.2 3L13 4.5" /></svg> : i + 1}
+                  </span>
+                  <span className={`leading-snug ${isDone && !active ? "text-faint line-through decoration-faint/60" : ""} ${st.requirement === "optional" ? "italic" : ""}`}>{st.title}</span>
                 </button>
               );
             })}
@@ -389,18 +391,18 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         <div className="shrink-0 flex items-center gap-3 pt-3 border-t border-line">
           {inFlow ? (
             <>
-              <button className="btn btn-ghost w-[220px] justify-start truncate" disabled={fi <= 0} onClick={() => jump(flow[fi - 1])}>
-                ← {fi > 0 ? flowLabel(flow[fi - 1]) : "Previous"}
-              </button>
+              {fi > 0 ? (
+                <button className="btn btn-ghost h-10 min-w-[150px] !px-5" onClick={() => jump(flow[fi - 1])}>← {flowLabel(flow[fi - 1])}</button>
+              ) : <span className="min-w-[150px]" />}
               <span className="flex-1 text-center font-mono text-[12px] text-muted">
                 {focusStep ? `Step ${fi} of ${guide.steps.length}` : `${guide.steps.length} setup steps`}
               </span>
-              <button className="btn btn-primary w-[220px] justify-end truncate" disabled={fi >= flow.length - 1} onClick={() => jump(flow[fi + 1])}>
+              <button className="btn btn-primary h-10 min-w-[150px] !px-5" disabled={fi >= flow.length - 1} onClick={() => jump(flow[fi + 1])}>
                 {fi < flow.length - 1 ? (fi === 0 ? "Start step 1" : flowLabel(flow[fi + 1])) : "Last step"} →
               </button>
             </>
           ) : (
-            <button className="btn btn-ghost" onClick={() => jump(lastFlow)}>← Back to {flowLabel(lastFlow).toLowerCase() === "overview" ? "overview" : flowLabel(lastFlow)}</button>
+            <button className="btn btn-ghost h-10 min-w-[150px] !px-5" onClick={() => jump(lastFlow)}>← Back to {flowLabel(lastFlow).toLowerCase() === "overview" ? "overview" : flowLabel(lastFlow)}</button>
           )}
         </div>
       </div>
@@ -495,7 +497,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => toggleDone(s.id)} className={`btn ${isDone ? "btn-ghost text-ok" : "btn-ghost"}`}>{isDone ? "✓ Done" : "Mark done"}</button>
+          <button onClick={() => toggleDone(s.id)} className={`btn ${isDone ? "!bg-[#22c55e]/15 !border-[#22c55e]/50 !text-[#22c55e] border" : "btn-ghost"}`}>{isDone ? "✓ Done" : "Mark done"}</button>
           {s.url && <a className="btn btn-ghost" href={s.url} target="_blank" rel="noreferrer">Open console ↗</a>}
           <span className="flex-1" />
           {agentDoable ? (
