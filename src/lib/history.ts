@@ -18,3 +18,23 @@ export function getHistory(): HistoryItem[] {
 export function getLocal(id: string): Guide | null {
   try { const s = localStorage.getItem(`olg.guide.${id}`); return s ? JSON.parse(s) : null; } catch { return null; }
 }
+
+/** Every guide the user has opened in this browser, library or generated, with where they left off. */
+const O = "olg.opened.v1";
+export type OpenedItem = {
+  id: string; provider: string; product: string; difficulty: number; source: string;
+  href: string; intent: string; totalSteps: number; doneSteps?: number; lastActive: string;
+};
+export function recordOpened(item: Omit<OpenedItem, "lastActive">) {
+  try {
+    const list = getOpened().filter((o) => o.id !== item.id);
+    list.unshift({ ...item, lastActive: new Date().toISOString() });
+    localStorage.setItem(O, JSON.stringify(list.slice(0, 50)));
+  } catch {}
+}
+export function getOpened(): OpenedItem[] {
+  try { return JSON.parse(localStorage.getItem(O) || "[]"); } catch { return []; }
+}
+export function getProgress(id: string): string[] {
+  try { return JSON.parse(localStorage.getItem(`olg.progress.${id}`) || "[]"); } catch { return []; }
+}

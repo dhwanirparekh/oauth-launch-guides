@@ -8,6 +8,7 @@ import { termFor, appName } from "@/lib/terms";
 import { encodeGuide, guideToMarkdown } from "@/lib/share";
 import { AppIcon, DifficultyMeter, KindBadge, ReqBadge, Section, SensBadge } from "./ui";
 import { AgentChat, type AgentRequest, type AgentStatus } from "./AgentChat";
+import { recordOpened } from "@/lib/history";
 
 const NOTE_STYLE: Record<StepNote["kind"], [string, string]> = {
   prereq: ["Have ready", "!text-info"],
@@ -24,21 +25,30 @@ const STAGE_LABEL: Record<Step["stage"], string> = {
   launch: "Launch & approval",
 };
 
-const SCOPE_STEP = (st: Step) => /scope mapper|\bmapper\b/i.test(st.detail) || /scopes for your use case/i.test(st.title);
 // Conditional steps that only matter when people outside your own team/workspace connect.
 const EXTERNAL_ONLY = /production|public|beyond your 100|other workspaces|accounts you don't own|marketplace|release|customers/i;
 const isInternalAudience = (a: string) => /just me|own team|team \/ company/i.test(a);
 
-/** Step 1 is always "confirm scopes": use the guide's own scope step, or add one in front of the steps. */
-function withScopeStepFirst(guide: Guide): Step[] {
+/** The step where scopes are actually entered in the provider's console (e.g. Gmail "Add scopes under Data Access"). */
+const SCOPE_STEP = (st: Step) => st.stage !== "launch" && (/\bscopes?\b|capabilit|permission/i.test(st.title) || /scope mapper/i.test(st.detail));
+
+/**
+ * Keep the provider's own order. The scope selector lives on the step where scopes are added, so nothing
+ * gets copied between steps. Guides without such a step get one just before the user authorizes, since
+ * that's where the scopes go into the sign-in request.
+ */
+function withScopeStep(guide: Guide): { steps: Step[]; scopeStepId: string } {
   const own = guide.steps.find(SCOPE_STEP);
-  if (own) return [own, ...guide.steps.filter((st) => st !== own)];
-  return [{
-    id: "scopes", stage: "prepare", title: `Confirm the ${guide.provider} scopes for your use case`,
-    detail: "We pre-selected scopes from what you said your agent will do. Untick anything you don't need; fewer scopes mean a faster review.",
-    requirement: "required", expected: "A minimal scope list you're happy with.", owner: "agent+developer",
-    agentCan: "Map your use case to the narrowest scopes and say what review each one triggers.",
-  }, ...guide.steps];
+  if (own) return { steps: guide.steps, scopeStepId: own.id };
+  const virtual: Step = {
+    id: "scopes", stage: "configure", title: `Choose the ${appName(guide.id) || guide.product} permissions to request`,
+    detail: "We pre-selected permissions from what you said your agent will do. Untick anything you don't need; fewer permissions mean a faster review. These are the scopes your app asks for when a user signs in.",
+    requirement: "required", expected: "A minimal permission list in your auth request.", owner: "agent+developer",
+    agentCan: "Map your use case to the narrowest permissions and say what review each one triggers.",
+  };
+  let at = guide.steps.findIndex((st) => st.stage === "authorize" || st.stage === "test" || st.stage === "launch");
+  if (at < 0) at = guide.steps.length;
+  return { steps: [...guide.steps.slice(0, at), virtual, ...guide.steps.slice(at)], scopeStepId: virtual.id };
 }
 
 const STOP = new Set(["with", "from", "your", "user", "users", "the", "and", "only", "their", "into", "behalf", "own", "data"]);
@@ -86,7 +96,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const [copied, setCopied] = useState<string | null>(null);
   const [showTips, setShowTips] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
-  const allSteps = useMemo(() => withScopeStepFirst(guide), [guide]);
+  const { steps: allSteps, scopeStepId } = useMemo(() => withScopeStep(guide), [guide]);
   const [focus, setFocus] = useState(`step:${allSteps[0].id}`);
   const [lastFlow, setLastFlow] = useState(`step:${allSteps[0].id}`);
   const [showAllSteps, setShowAllSteps] = useState(false);
@@ -114,15 +124,22 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   };
 
   const markDone = (id: string) => { if (!done.includes(id)) toggleDone(id); };
-  // The step that embeds the scope mapper (e.g. Gmail's "Confirm the Gmail scopes for your use case").
-  const scopeStep = allSteps[0];
-  // The later step where scopes get entered in the provider's console (e.g. Gmail "Add scopes under Data Access").
-  const scopeConfigStep = allSteps.slice(1).find((st) => /scope|capabilit|permission/i.test(st.title) && st.stage !== "launch");
+  // The step that embeds the scope mapper: where scopes are added in the provider's console.
+  const scopeStep = allSteps.find((st) => st.id === scopeStepId)!;
   // Hide steps that don't apply to this audience (e.g. production review when only your team connects).
   const internal = isInternalAudience(audience);
   // Only show steps they actually have to do: optional steps, and production-only steps for internal apps, are hidden.
   const hiddenSteps = allSteps.filter((st) => st.requirement === "optional" || (internal && st.requirement !== "required" && !!st.condition && EXTERNAL_ONLY.test(st.condition)));
   const steps = showAllSteps ? allSteps : allSteps.filter((st) => !hiddenSteps.includes(st));
+  // Remember this guide in "My guides" when it's opened, and bump it whenever progress changes.
+  useEffect(() => {
+    recordOpened({
+      id: guide.id, provider: guide.provider, product: guide.product, difficulty: guide.readiness.difficulty,
+      source: guide.source ?? "agent", href: window.location.pathname, intent: useCase, totalSteps: allSteps.length - hiddenSteps.length,
+      doneSteps: allSteps.filter((st) => !hiddenSteps.includes(st) && done.includes(st.id)).length,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guide.id, done.length, useCase, allSteps.length, hiddenSteps.length]);
   // Generated guides without per-step notes: surface rejection risks on the launch steps.
   const anyNotes = allSteps.some((st) => st.notes?.length);
   const notesFor = (st: Step) => {
@@ -557,11 +574,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             ) : (
               <div className="card p-3 text-[13px] text-muted">Nothing selected yet. Tick what your agent needs below.</div>
             )}
-            {chosen.length > 0 && scopeConfigStep && steps.includes(scopeConfigStep) && (
-              <p className="text-[12px] text-muted mt-1.5">
-                You&apos;ll paste this list in step {steps.indexOf(scopeConfigStep) + 1} ({scopeConfigStep.title}).
-              </p>
-            )}
             {guide.capabilities.length > chosen.length && (
               <div className="mt-4">
                 <div className="label mb-1.5">Not needed ({guide.capabilities.length - chosen.length}) · tick any you want to add</div>
@@ -589,7 +601,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             {s.requirement === "optional" && <span className="text-[12px] text-muted">Optional</span>}
           </div>
         </div>
-        {!isScope && <p className="text-[14px] leading-relaxed">{s.detail}<EvRefs ids={s.evidence} guide={guide} /></p>}
+        <p className="text-[14px] leading-relaxed">{s.detail}<EvRefs ids={s.evidence} guide={guide} /></p>
         {s.uiLabels && s.uiLabels.length > 0 && (
           <div className="flex flex-wrap items-center gap-1">
             <span className="text-[12px] text-faint mr-1">Look for:</span>
@@ -599,23 +611,13 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         {s.irreversible && <div className="rounded-lg border border-bad/30 bg-bad-bg p-3 text-[13px] text-bad">Can't be undone: {s.irreversible}</div>}
         {/* On wide screens these live in the right panel under "This step". */}
         <div className="xl:hidden">{stepTips(s)}</div>
-        {!isScope && <div className="card p-3 text-[13px] flex flex-col gap-1">
+        {isScope && <div className="mt-1">{scopeMapper()}</div>}
+        <div className="card p-3 text-[13px] flex flex-col gap-1">
           <div><span className="text-muted">Done when: </span>{s.expected}</div>
           {s.dependsOn && s.dependsOn.length > 0 && (
             <div className="text-muted">After: {s.dependsOn.map((d) => { const i = steps.findIndex((x) => x.id === d); return i >= 0 ? `step ${i + 1}` : d; }).join(", ")}</div>
           )}
-        </div>}
-        {isScope ? (
-          <>
-            {scopeMapper()}
-            <div className="flex justify-end">
-              <button className="btn btn-primary h-10 !px-5" disabled={!selected.length}
-                onClick={() => { markDone(s.id); const nx = steps[steps.indexOf(s) + 1]; if (nx) jump(`step:${nx.id}`); }}>
-                {isDone ? "✓ Scopes confirmed · Next step →" : "Confirm scopes →"}
-              </button>
-            </div>
-          </>
-        ) : (
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => toggleDone(s.id)} className={`btn ${isDone ? "!bg-[#22c55e]/15 !border-[#22c55e]/50 !text-[#22c55e] border" : "btn-ghost"}`}>{isDone ? "✓ Done" : "Mark done"}</button>
           {s.url && <a className="btn btn-ghost" href={s.url} target="_blank" rel="noreferrer">Open console ↗</a>}
@@ -626,7 +628,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             <button className="btn btn-ghost" onClick={() => askAgent(s, "walk")}>✦ Walk me through it</button>
           )}
         </div>
-        )}
       </section>
     );
   }

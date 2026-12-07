@@ -9,11 +9,11 @@ const r = (text: string, externalOnly = false): StepNote => ({ kind: "watch", te
 
 export const STEP_NOTES: Record<string, Record<string, StepNote[]>> = {
   gmail: {
-    g1: [r("Asking for broader scopes than your feature needs is a top rejection reason.", true)],
     g4: [
       p("A public homepage and privacy policy on a domain you own.", true),
       r("The homepage can't be a redirect, a short link or behind a login, and the privacy policy link must match the consent screen's.", true),
     ],
+    g5: [r("Asking for broader scopes than your feature needs is a top rejection reason.", true)],
     g7: [r("Unverified apps are capped at 100 users over the project's lifetime, and the cap can't be reset. Don't use it up on broad beta testing.")],
     g8: [b("Brand verification needs your domain verified in Google Search Console first.", true), w("Brand verification: ~2–3 business days.", true)],
     g9: [
@@ -27,8 +27,10 @@ export const STEP_NOTES: Record<string, Record<string, StepNote[]>> = {
     ],
   },
   slack: {
-    s1: [r("Don't request scopes for features you haven't built yet, or user-token scopes you don't need.", true)],
-    s3: [b("Token rotation needs a redirect URL configured first.")],
+    s3: [
+      r("Don't request scopes for features you haven't built yet, or user-token scopes you don't need.", true),
+      b("Token rotation needs a redirect URL configured first."),
+    ],
     s6: [w("No review: other workspaces can install right away.", true)],
     s7: [
       b("You need 10+ active workspace installs to submit, and must stay above 10 during review.", true),
