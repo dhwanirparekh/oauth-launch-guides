@@ -53,6 +53,9 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const [selected, setSelected] = useState<string[]>([]);
   const [copied, setCopied] = useState<string | null>(null);
   const [showTips, setShowTips] = useState(false);
+  const [mode, setMode] = useState<"all" | "focus">("all");
+  const [focus, setFocus] = useState("readiness");
+  const [visible, setVisible] = useState("readiness");
 
   useEffect(() => {
     try {
@@ -113,94 +116,81 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     ["approvals", "Approvals"],
     ["rejections", "Avoid rejection"],
     ["troubleshooting", "Troubleshooting"],
+    ["alternatives", "Alternatives"],
     ["handoff", "Agent vs you"],
     ["evidence", "Sources"],
   ];
 
+  useEffect(() => {
+    if (mode !== "all") return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (top) setVisible(top.target.id);
+      },
+      { rootMargin: "0px 0px -70% 0px" },
+    );
+    toc.forEach(([id]) => { const el = document.getElementById(id); if (el) obs.observe(el); });
+    return () => obs.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, guide.id]);
+
+  const sectionIds = toc.map(([id]) => id).filter((id) =>
+    id === "rejections" ? guide.rejectionRisks.length > 0 : id === "alternatives" ? guide.alternatives.length > 0 : true);
+  const show = (id: string) => mode === "all" || focus === id;
+  const fi = sectionIds.indexOf(focus);
+  const jump = (id: string) => {
+    if (mode === "focus") { setFocus(id); window.scrollTo({ top: 0 }); }
+    else document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   return (
     <div className="flex">
-      <div className="flex-1 min-w-0 px-6 lg:px-10 py-8 max-w-[960px]">
-        {/* Identity */}
-        <div className="flex items-start gap-4 mb-6">
-          <div className="mt-1"><AppIcon domain={guide.website?.replace(/^https?:\/\//, "")} name={guide.provider} size={36} /></div>
-          <div className="flex-1 min-w-0">
-            <div className="flex flex-wrap items-center gap-2 mb-1">
-              <span className={`chip ${guide.source === "library" ? "bg-ok-bg text-ok" : "bg-accent-bg text-accent"}`}>
-                {guide.source === "library" ? "Library guide" : "Generated live by agent"}
-              </span>
-              <span className="chip bg-raised text-muted">researched {guide.lastResearched}</span>
-              <span className="chip bg-raised text-muted">OAuth: {guide.oauthSupport}</span>
-              <span className="chip bg-raised text-muted">v{guide.version}</span>
-            </div>
-            <h1 className="text-[24px] font-semibold tracking-tight">{guide.provider} · {guide.product}</h1>
-            <p className="text-muted mt-1 text-[13px]">{guide.integrationPath}</p>
-          </div>
-          <div className="flex flex-col gap-1.5 shrink-0">
-            <button className="btn btn-primary" onClick={() => copy("link")}>{copied === "link" ? "Copied" : "Share link"}</button>
-            {guide.source === "agent" && (
-              <button className="btn btn-ghost" onClick={() => copy("portable")} title="Self-contained link that works even if the server forgets this guide">
-                {copied === "portable" ? "Copied" : "Portable link"}
+      {/* Left: section navigation */}
+      <nav className="hidden lg:flex flex-col w-[210px] shrink-0 sticky top-0 h-screen border-r border-line px-3 py-6 gap-4">
+        <div className="flex rounded-md border border-line-strong p-0.5 text-[12px]">
+          {(["all", "focus"] as const).map((m) => (
+            <button key={m} onClick={() => setMode(m)} className={`flex-1 rounded px-2 py-1 ${mode === m ? "bg-raised text-fg" : "text-muted hover:text-fg"}`}>
+              {m === "all" ? "Full guide" : "One at a time"}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-col gap-0.5">
+          {toc.filter(([id]) => sectionIds.includes(id)).map(([id, label], i) => {
+            const active = (mode === "focus" ? focus : visible) === id;
+            return (
+              <button key={id} onClick={() => jump(id)}
+                className={`text-left text-[13px] px-2.5 py-1.5 rounded-md border-l-2 ${active ? "border-accent bg-raised text-fg" : "border-transparent text-muted hover:text-fg"}`}>
+                <span className="text-faint font-mono text-[11px] mr-2">{String(i + 1).padStart(2, "0")}</span>{label}
               </button>
-            )}
-            <button className="btn btn-ghost" onClick={download}>Download .md</button>
+            );
+          })}
+        </div>
+      </nav>
+
+      <div className="flex-1 min-w-0 px-6 lg:px-10 py-8 max-w-[880px]">
+        {/* Identity */}
+        <div className="mb-8">
+          <div className="flex items-center gap-3 mb-2">
+            <AppIcon domain={guide.website?.replace(/^https?:\/\//, "")} name={guide.provider} size={28} />
+            <h1 className="text-[24px] font-semibold tracking-tight">{guide.provider} · {guide.product}</h1>
           </div>
-        </div>
-
-        <p className="text-[15px] leading-relaxed mb-6">{guide.summary}</p>
-
-        {/* Next action */}
-        <div className="card p-4 mb-8 border-l-2" style={{ borderLeftColor: "#a5a0ff" }}>
-          <div className="flex items-center justify-between mb-2">
-            <div className="label">Your next action</div>
-            <div className="flex items-center gap-2 text-[12px] text-muted">
-              <div className="w-28 h-1.5 bg-raised rounded"><div className="h-1.5 bg-accent rounded" style={{ width: `${pct}%` }} /></div>
-              {pct}% of required steps
-            </div>
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            <span className={`chip ${guide.source === "library" ? "bg-ok-bg text-ok" : "bg-accent-bg text-accent"}`}>
+              {guide.source === "library" ? "Library guide" : "Generated live by agent"}
+            </span>
+            <span className="chip bg-raised text-muted">researched {guide.lastResearched}</span>
+            <span className="chip bg-raised text-muted">OAuth: {guide.oauthSupport}</span>
           </div>
-          {nextStep ? (
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <a href={`#step-${nextStep.id}`} className="text-[15px] font-medium hover:underline">{nextStep.title}</a>
-                <p className="text-muted text-[13px] mt-1">{nextStep.detail}</p>
-                {nextStep.agentCan && <p className="text-[12px] mt-2 text-accent">✦ Agent can help: {nextStep.agentCan}</p>}
-              </div>
-              <OwnerBadge owner={nextStep.owner} />
-            </div>
-          ) : (
-            <p className="text-ok">All required steps checked off. Remember: checked steps are your own record, not provider confirmation of approval.</p>
-          )}
+          <p className="text-[15px] leading-relaxed text-fg/90">{guide.summary}</p>
         </div>
 
-        {/* Profile context */}
-        <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted mb-8">
-          <span>Tailored for:</span>
-          <span className="chip bg-raised text-fg">{LEVEL_LABEL[profile.level]}</span>
-          {past.length > 0 && <span>· has integrated {past.map(appName).join(", ")}</span>}
-          {profile.simulated && <span className="chip bg-raised text-faint">simulated profile</span>}
-          <Link href="/profile" className="link">Edit</Link>
-          {profile.level !== "new" && (
-            <button className="link" onClick={() => setShowTips((v) => !v)}>{showTips ? "Hide beginner tips" : "Show beginner tips"}</button>
-          )}
-        </div>
+        {/* Compact at-a-glance for smaller screens */}
+        <div className="xl:hidden mb-8">{glance()}</div>
 
         <div className="flex flex-col gap-10">
           {/* Readiness */}
-          <Section id="readiness" kicker="Readiness overview" title="How hard is this, and how long will it take?">
-            <div className="grid sm:grid-cols-3 gap-3 mb-3">
-              <div className="card p-4">
-                <div className="label mb-2">Difficulty</div>
-                <DifficultyMeter value={r.difficulty} />
-                <div className="mt-2 font-medium">{r.difficultyLabel}</div>
-              </div>
-              <div className="card p-4">
-                <div className="label mb-2">Your active effort</div>
-                <div className="text-[13px]">{r.time.activeEffort}</div>
-              </div>
-              <div className="card p-4">
-                <div className="label mb-2">Waiting on the provider</div>
-                <div className="text-[13px]">{r.time.externalWait}</div>
-              </div>
-            </div>
+          {show("readiness") && (<Section id="readiness" kicker="Readiness overview" title="Why it takes this long">
             <div className="card p-4 text-[13px] space-y-2">
               <p><span className="text-muted">Why: </span>{r.rationale}</p>
               {r.time.unexpectedDelays && <p><span className="text-warn">Reported delays: </span>{r.time.unexpectedDelays}</p>}
@@ -226,10 +216,10 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
                 )}
               </div>
             )}
-          </Section>
+          </Section>)}
 
           {/* Scope mapper */}
-          <Section id="scopes" kicker="Intent → scopes" title="What will your app do with it?">
+          {show("scopes") && (<Section id="scopes" kicker="Intent → scopes" title="What will your app do with it?">
             <p className="text-muted text-[13px] mb-3">
               Pick what your agent needs to do. We'll work out the minimum scopes and what review they trigger.
               {intent && <> Pre-selected from your description: <em className="text-fg">“{intent}”</em>.</>}
@@ -237,7 +227,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             <div className="card divide-y divide-line">
               {guide.capabilities.map((c) => (
                 <label key={c.id} className="flex items-start gap-3 p-3 cursor-pointer hover:bg-raised">
-                  <input type="checkbox" className="mt-1 accent-[#a5a0ff]" checked={selected.includes(c.id)}
+                  <input type="checkbox" className="mt-1 accent-[var(--accent)]" checked={selected.includes(c.id)}
                     onChange={() => setSelected((s) => (s.includes(c.id) ? s.filter((x) => x !== c.id) : [...s, c.id]))} />
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -270,10 +260,10 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
               )}
               {guide.scopesNote && <p className="text-[12px] text-muted mt-2">{guide.scopesNote}</p>}
             </div>
-          </Section>
+          </Section>)}
 
           {/* Terminology */}
-          <Section id="terms" kicker="Terminology bridge" title={`${guide.provider}'s words for things you already know`}>
+          {show("terms") && (<Section id="terms" kicker="Terminology bridge" title={`${guide.provider}'s words for things you already know`}>
             <div className="card overflow-x-auto">
               <table className="w-full text-[13px]">
                 <thead>
@@ -301,10 +291,10 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
               </table>
             </div>
             {past.length === 0 && <p className="text-[12px] text-muted mt-2">Add past integrations to your <Link className="link" href="/profile">profile</Link> to see side-by-side terms.</p>}
-          </Section>
+          </Section>)}
 
           {/* Prereqs */}
-          <Section id="prereqs" kicker="Preflight" title="Have these ready before you start">
+          {show("prereqs") && (<Section id="prereqs" kicker="Preflight" title="Have these ready before you start">
             <div className="card divide-y divide-line">
               {r.prerequisites.map((p) => (
                 <div key={p.item} className="p-3 flex gap-3">
@@ -316,10 +306,10 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
                 </div>
               ))}
             </div>
-          </Section>
+          </Section>)}
 
           {/* Steps */}
-          <Section id="steps" kicker="Step by step" title="Setup and launch">
+          {show("steps") && (<Section id="steps" kicker="Step by step" title="Setup and launch">
             <div className="flex flex-col gap-6">
               {STAGES.filter((st) => guide.steps.some((s) => s.stage === st)).map((st) => (
                 <div key={st}>
@@ -332,7 +322,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
                         <div key={s.id} id={`step-${s.id}`} className={`card p-4 scroll-mt-6 ${nextStep?.id === s.id ? "ring-1 ring-accent/50" : ""} ${isDone ? "opacity-60" : ""}`}>
                           <div className="flex items-start gap-3">
                             <button onClick={() => toggleDone(s.id)} aria-label="Mark step done"
-                              className={`mt-0.5 w-5 h-5 shrink-0 rounded border grid place-items-center text-[11px] ${isDone ? "bg-ok text-black border-ok" : "border-line-strong text-faint hover:border-fg"}`}>
+                              className={`mt-0.5 w-5 h-5 shrink-0 rounded border grid place-items-center text-[11px] ${isDone ? "bg-ok text-bg border-ok" : "border-line-strong text-faint hover:border-fg"}`}>
                               {isDone ? "✓" : n}
                             </button>
                             <div className="flex-1 min-w-0">
@@ -371,10 +361,10 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             <p className="text-[12px] text-muted mt-3">
               Configured isn't the same as authorized, and authorized isn't launched. Only a successful API call with a real user's token proves the connection works.
             </p>
-          </Section>
+          </Section>)}
 
           {/* Approvals */}
-          <Section id="approvals" kicker="Production readiness" title="Reviews and approvals">
+          {show("approvals") && (<Section id="approvals" kicker="Production readiness" title="Reviews and approvals">
             <div className="grid gap-3">
               {guide.approvals.map((a) => (
                 <div key={a.name} className="card p-4">
@@ -393,10 +383,10 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
                 </div>
               ))}
             </div>
-          </Section>
+          </Section>)}
 
           {/* Rejection risks */}
-          {guide.rejectionRisks.length > 0 && (
+          {show("rejections") && guide.rejectionRisks.length > 0 && (
             <Section id="rejections" kicker="Proactive" title="Why reviews get rejected, and how to avoid it">
               <p className="text-[12px] text-muted mb-3">
                 Drawn from the provider's published review guidance and developer forums. Individual rejection histories aren't public, so forum-based items are marked inferred.
@@ -414,7 +404,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           )}
 
           {/* Troubleshooting */}
-          <Section id="troubleshooting" kicker="Blockers" title="If you get stuck">
+          {show("troubleshooting") && (<Section id="troubleshooting" kicker="Blockers" title="If you get stuck">
             <div className="card divide-y divide-line">
               {guide.troubleshooting.map((t) => (
                 <div key={t.symptom} className="p-3 text-[13px]">
@@ -429,10 +419,10 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
               ))}
             </div>
             <p className="text-[12px] text-muted mt-2">Not listed? Describe it to the agent on the right.</p>
-          </Section>
+          </Section>)}
 
-          {guide.alternatives.length > 0 && (
-            <Section kicker="Alternatives" title="Faster paths, with trade-offs">
+          {show("alternatives") && guide.alternatives.length > 0 && (
+            <Section id="alternatives" kicker="Alternatives" title="Faster paths, with trade-offs">
               <div className="grid sm:grid-cols-2 gap-3">
                 {guide.alternatives.map((a) => (
                   <div key={a.name} className="card p-4 text-[13px]">
@@ -447,7 +437,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           )}
 
           {/* Handoff */}
-          <Section id="handoff" kicker="Human handoff" title="What the agent does, and where you take over">
+          {show("handoff") && (<Section id="handoff" kicker="Human handoff" title="What the agent does, and where you take over">
             <div className="grid sm:grid-cols-2 gap-3">
               <div className="card p-4">
                 <div className="label mb-2 !text-accent">✦ Agent</div>
@@ -459,10 +449,10 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
                 <p className="text-[12px] text-muted mt-3">The agent never signs in for you, handles MFA, accepts legal terms, or sees your secrets.</p>
               </div>
             </div>
-          </Section>
+          </Section>)}
 
           {/* Evidence */}
-          <Section id="evidence" kicker="Evidence" title="Sources and open questions">
+          {show("evidence") && (<Section id="evidence" kicker="Evidence" title="Sources and open questions">
             {guide.openQuestions.length > 0 && (
               <div className="card p-4 mb-3">
                 <div className="label mb-2">Not yet verified</div>
@@ -484,33 +474,102 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
                 </li>
               ))}
             </ol>
-          </Section>
+          </Section>)}
         </div>
+        {mode === "focus" && (
+          <div className="flex justify-between mt-10 pt-4 border-t border-line">
+            <button className="btn btn-ghost" disabled={fi <= 0} onClick={() => jump(sectionIds[fi - 1])}>← {fi > 0 ? toc.find(([id]) => id === sectionIds[fi - 1])?.[1] : ""}</button>
+            {fi < sectionIds.length - 1 && <button className="btn btn-primary" onClick={() => jump(sectionIds[fi + 1])}>{toc.find(([id]) => id === sectionIds[fi + 1])?.[1]} →</button>}
+          </div>
+        )}
       </div>
 
-      {/* Right rail */}
-      <aside className="hidden xl:flex flex-col w-[380px] shrink-0 border-l border-line sticky top-0 h-screen">
-        <div className="p-3 border-b border-line">
-          <div className="label mb-2">On this page</div>
-          <div className="flex flex-wrap gap-1">
-            {toc.map(([id, label]) => <a key={id} href={`#${id}`} className="chip bg-raised text-muted hover:text-fg">{label}</a>)}
+      {/* Right: at a glance */}
+      <aside className="hidden xl:block w-[300px] shrink-0 sticky top-0 h-screen overflow-y-auto border-l border-line p-5">
+        {glance()}
+      </aside>
+
+      <FloatingChat guide={guide} done={done} />
+    </div>
+  );
+
+  function glance() {
+    return (
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center justify-between">
+          <div className="label">At a glance</div>
+          <div className="flex gap-1">
+            <IconBtn label={copied === "link" ? "Link copied" : "Copy share link"} onClick={() => copy("link")} done={copied === "link"}>
+              <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
+            </IconBtn>
+            {guide.source === "agent" && (
+              <IconBtn label={copied === "portable" ? "Portable link copied" : "Copy portable link (works even if the server forgets this guide)"} onClick={() => copy("portable")} done={copied === "portable"}>
+                <path d="M21 8 12 3 3 8v8l9 5 9-5V8ZM3 8l9 5 9-5M12 13v8" />
+              </IconBtn>
+            )}
+            <IconBtn label="Download as Markdown" onClick={download}>
+              <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+            </IconBtn>
           </div>
         </div>
-        <AgentChat guide={guide} done={done} />
-      </aside>
-      <div className="xl:hidden fixed bottom-4 right-4 z-20"><MobileChat guide={guide} done={done} /></div>
-    </div>
+        <div className="card p-4 flex flex-col gap-3 text-[13px]">
+          <div className="flex items-center justify-between"><span className="text-muted">Difficulty</span><DifficultyMeter value={r.difficulty} /></div>
+          <div className="font-medium -mt-1">{r.difficultyLabel}</div>
+          <div><div className="text-muted text-[12px]">Your effort</div>{r.time.activeEffort}</div>
+          <div><div className="text-muted text-[12px]">Waiting on {guide.provider}</div>{r.time.externalWait}</div>
+        </div>
+        <div className="card p-4 text-[13px]">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-muted">Your setup</span>
+            <span className="font-mono text-[12px]">{required.filter((s) => done.includes(s.id)).length}/{required.length} steps</span>
+          </div>
+          <div className="h-1.5 bg-raised rounded mb-3"><div className="h-1.5 bg-accent rounded" style={{ width: `${pct}%` }} /></div>
+          {nextStep ? (
+            <>
+              <div className="text-muted text-[12px] mb-0.5">Next action</div>
+              <button className="text-left font-medium hover:underline" onClick={() => { jump("steps"); setTimeout(() => document.getElementById(`step-${nextStep.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 50); }}>
+                {nextStep.title}
+              </button>
+              <div className="mt-1.5"><OwnerBadge owner={nextStep.owner} /></div>
+            </>
+          ) : (
+            <div className="text-ok">All required steps checked. That's your record, not the provider's approval.</div>
+          )}
+        </div>
+        <div className="text-[12px] text-muted flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>{LEVEL_LABEL[profile.level]}</span>
+          <Link href="/profile" className="link">Edit</Link>
+          {profile.level !== "new" && <button className="link" onClick={() => setShowTips((v) => !v)}>{showTips ? "Hide tips" : "Beginner tips"}</button>}
+        </div>
+      </div>
+    );
+  }
+}
+
+function FloatingChat({ guide, done }: { guide: Guide; done: string[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      {open && (
+        <div className="fixed z-30 inset-0 sm:inset-auto sm:bottom-20 sm:right-5 sm:w-[400px] sm:h-[600px] sm:max-h-[calc(100vh-110px)] bg-panel sm:rounded-xl border border-line-strong shadow-2xl flex flex-col overflow-hidden">
+          <button className="absolute top-2.5 right-3 text-muted hover:text-fg text-[18px] leading-none" onClick={() => setOpen(false)} aria-label="Minimize">–</button>
+          <AgentChat guide={guide} done={done} />
+        </div>
+      )}
+      <button onClick={() => setOpen((v) => !v)} className="fixed z-30 bottom-5 right-5 btn btn-primary shadow-lg !rounded-full !px-4 !py-2.5">
+        {open ? "Close" : "✦ Ask the agent"}
+      </button>
+    </>
   );
 }
 
-function MobileChat({ guide, done }: { guide: Guide; done: string[] }) {
-  const [open, setOpen] = useState(false);
-  return open ? (
-    <div className="fixed inset-0 bg-bg z-30 flex flex-col">
-      <button className="btn btn-ghost m-2 self-end" onClick={() => setOpen(false)}>Close</button>
-      <AgentChat guide={guide} done={done} />
-    </div>
-  ) : (
-    <button className="btn btn-primary shadow-lg" onClick={() => setOpen(true)}>✦ Ask the agent</button>
+function IconBtn({ label, onClick, done, children }: { label: string; onClick: () => void; done?: boolean; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick} title={label} aria-label={label}
+      className={`w-8 h-8 grid place-items-center rounded-md border ${done ? "border-ok text-ok" : "border-line-strong text-muted hover:text-fg hover:bg-raised"}`}>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        {done ? <path d="M5 12l5 5 9-11" /> : children}
+      </svg>
+    </button>
   );
 }

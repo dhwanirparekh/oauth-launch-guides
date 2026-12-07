@@ -17,8 +17,10 @@ Built as a take-home for Composio's APM Integrations role. UI follows the Compos
   - Approval tracks, **proactive rejection risks** (from published review guidance and forums, labeled documented or inferred), stage-specific troubleshooting, alternatives (managed OAuth, DCR/MCP)
   - Agent vs. you handoff, open questions, and an evidence register labeled firsthand / documented / inferred / unknown
   - A "next action" card and a progress checklist saved in your browser
-- **Ask the agent**: a chat on every guide for blockers, scope questions and review prep. It knows your profile and progress and can search the web.
-- **Developer profile** (simulated): experience level changes how much explanation you get; past integrations drive the terminology bridge.
+- **Guide layout**: section nav on the left (scroll-spy, or a one-section-at-a-time mode with next/previous), an at-a-glance panel on the right (difficulty, effort, wait, setup progress, next action, share/download icons), and the left app menu collapses while you read.
+- **Light and dark themes**: toggle in the sidebar (or add `?theme=light` to a URL).
+- **Ask the agent**: a minimizable chat widget on every guide for blockers, scope questions and review prep. It knows your profile and progress and can search the web.
+- **Developer profile** (simulated): experience level changes how much explanation you get; past integrations (pick from the list or add any app) drive the terminology bridge.
 - **Sharing**: library guides have stable URLs. Generated guides get `/g/<id>`, a **portable link** (`/share#…`, the whole guide compressed into the URL, so it works even if the server forgets) and a Markdown download. No credentials are ever included.
 
 ## Run locally

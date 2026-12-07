@@ -28,7 +28,7 @@ export function DifficultyMeter({ value, compact }: { value: Difficulty; compact
     <span className="inline-flex items-center gap-1.5" title={`Difficulty ${value} of 5`}>
       <span className="inline-flex gap-0.5">
         {[1, 2, 3, 4, 5].map((i) => (
-          <span key={i} className="rounded-sm" style={{ width: compact ? 5 : 8, height: compact ? 10 : 14, background: i <= value ? DIFF_COLOR[value] : "#2a2a2a" }} />
+          <span key={i} className="rounded-sm" style={{ width: compact ? 5 : 8, height: compact ? 10 : 14, background: i <= value ? DIFF_COLOR[value] : "var(--track)" }} />
         ))}
       </span>
       {!compact && <span className="text-[12px] text-muted">{value}/5</span>}

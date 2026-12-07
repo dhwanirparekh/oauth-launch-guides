@@ -1,11 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { catalog, matchApp } from "@/lib/catalog";
-import { useProfile, LEVEL_LABEL } from "@/lib/profile";
-import { appName } from "@/lib/terms";
-import { AppIcon, DifficultyMeter } from "./ui";
+import { matchApp } from "@/lib/catalog";
 
 const AUDIENCES = ["Just me (testing)", "My own team / company", "External customers (production)"];
 const EXAMPLES = [
@@ -16,11 +12,9 @@ const EXAMPLES = [
 
 export function AgentHome() {
   const router = useRouter();
-  const [profile] = useProfile();
   const [app, setApp] = useState("");
   const [intent, setIntent] = useState("");
   const [audience, setAudience] = useState(AUDIENCES[2]);
-  const ready = catalog.filter((a) => a.guide);
   const match = app.trim() ? matchApp(app) : undefined;
 
   const go = (e?: React.FormEvent) => {
@@ -53,8 +47,7 @@ export function AgentHome() {
         </div>
         <div>
           <label className="label block mb-1.5">What will your agent do with it?</label>
-          <textarea className="input min-h-[64px]" placeholder="e.g. Read incoming emails and draft replies" value={intent} onChange={(e) => setIntent(e.target.value)} />
-          <div className="text-[12px] text-muted mt-1">Used to pick the minimum scopes, which decide what review you'll face.</div>
+          <textarea className="input min-h-[64px]" placeholder="e.g. Read incoming emails and draft replies. We'll pick the minimum scopes from this." value={intent} onChange={(e) => setIntent(e.target.value)} />
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <div>
@@ -74,31 +67,6 @@ export function AgentHome() {
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 mt-6 text-[12px] text-muted">
-        <span>Guidance tailored to:</span>
-        <span className="chip bg-raised text-fg">{LEVEL_LABEL[profile.level]}</span>
-        {profile.pastIntegrations.length > 0 && <span>· past integrations: {profile.pastIntegrations.map(appName).join(", ")}</span>}
-        <Link href="/profile" className="link">Edit profile</Link>
-      </div>
-
-      <div className="mt-12">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="font-semibold">Researched guides</h2>
-          <Link href="/apps" className="link text-[13px]">All 100 apps →</Link>
-        </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
-          {ready.map((a) => (
-            <Link key={a.slug} href={`/apps/${a.slug}`} className="card p-3 flex items-center gap-3 hover:bg-raised">
-              <AppIcon domain={a.domain} name={a.name} size={22} />
-              <div className="flex-1">
-                <div className="font-medium">{a.name}</div>
-                <div className="text-[11px] text-muted">{a.category}</div>
-              </div>
-              {a.difficulty && <DifficultyMeter value={a.difficulty} compact />}
-            </Link>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }

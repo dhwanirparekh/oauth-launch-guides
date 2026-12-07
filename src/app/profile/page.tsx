@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { catalog } from "@/lib/catalog";
 import { useProfile, LEVEL_LABEL, DEFAULT_PROFILE } from "@/lib/profile";
 import type { ExperienceLevel } from "@/lib/types";
@@ -6,8 +7,17 @@ import { AppIcon } from "@/components/ui";
 
 export default function Page() {
   const [p, setP] = useProfile();
+  const [custom, setCustom] = useState("");
   const toggle = (slug: string) =>
     setP({ ...p, simulated: false, pastIntegrations: p.pastIntegrations.includes(slug) ? p.pastIntegrations.filter((s) => s !== slug) : [...p.pastIntegrations, slug] });
+  const addCustom = () => {
+    const v = custom.trim();
+    if (!v) return;
+    const hit = catalog.find((a) => a.name.toLowerCase() === v.toLowerCase());
+    const id = hit ? hit.slug : v;
+    if (!p.pastIntegrations.includes(id)) setP({ ...p, simulated: false, pastIntegrations: [...p.pastIntegrations, id] });
+    setCustom("");
+  };
   const suggested = ["slack", "github", "gmail", "notion", "hubspot", "google-drive", "salesforce", "stripe", "jira", "linear", "discord", "shopify"];
   return (
     <div className="max-w-[760px] px-6 lg:px-10 py-8">
@@ -37,7 +47,20 @@ export default function Page() {
               <AppIcon domain={a!.domain} name={a!.name} size={16} /> {a!.name}
             </button>
           ))}
+          {p.pastIntegrations.filter((s) => !suggested.includes(s)).map((s) => {
+            const a = catalog.find((x) => x.slug === s);
+            return (
+              <button key={s} onClick={() => toggle(s)} className="flex items-center gap-2 px-2.5 py-1.5 rounded-md border text-[13px] border-accent bg-accent-bg">
+                <AppIcon domain={a?.domain} name={a?.name ?? s} size={16} /> {a?.name ?? s} <span className="text-muted">×</span>
+              </button>
+            );
+          })}
         </div>
+        <form className="flex gap-2 mt-4" onSubmit={(e) => { e.preventDefault(); addCustom(); }}>
+          <input className="input" list="all-apps" placeholder="Add any other app you've integrated, e.g. Intercom or an in-house API" value={custom} onChange={(e) => setCustom(e.target.value)} />
+          <datalist id="all-apps">{catalog.map((a) => <option key={a.slug} value={a.name} />)}</datalist>
+          <button className="btn btn-ghost" disabled={!custom.trim()}>Add</button>
+        </form>
       </div>
       <button className="link text-[12px] mt-4" onClick={() => setP(DEFAULT_PROFILE)}>Reset to demo profile</button>
     </div>
