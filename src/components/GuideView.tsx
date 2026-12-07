@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { AssistContext, Capability, GlanceLine, Guide, Step, StepNote } from "@/lib/types";
 import { CONCEPTS } from "@/lib/types";
-import { useProfile, LEVEL_LABEL } from "@/lib/profile";
+import { useProfile } from "@/lib/profile";
 import { termFor, appName } from "@/lib/terms";
 import { encodeGuide, guideToMarkdown } from "@/lib/share";
 import { AppIcon, DifficultyMeter, KindBadge, ReqBadge, Section, SensBadge } from "./ui";
@@ -90,7 +90,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const [focus, setFocus] = useState(`step:${allSteps[0].id}`);
   const [lastFlow, setLastFlow] = useState(`step:${allSteps[0].id}`);
   const [showAllSteps, setShowAllSteps] = useState(false);
-  const [chatRequest, setChatRequest] = useState<{ n: number; step: Step; kind: "do" | "walk" } | undefined>();
+  const [chatRequest, setChatRequest] = useState<{ n: number; step: Step; kind: "do" | "walk" | "stuck" } | undefined>();
   const [audience, setAudience] = useState("");
   useEffect(() => setAudience(new URLSearchParams(window.location.search).get("audience") || localStorage.getItem("olg.audience") || ""), []);
 
@@ -185,7 +185,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     ["terms", "Terminology"],
     ["approvals", "Reviews and approvals"],
     ["rejections", "Avoid rejection"],
-    ["troubleshooting", "Troubleshooting"],
     ["alternatives", "Alternatives"],
     ["evidence", "Sources"],
   ] as const).filter(([id]) => (id === "rejections" ? guide.rejectionRisks.length > 0 : id === "alternatives" ? guide.alternatives.length > 0 : true));
@@ -201,7 +200,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     if (flow.includes(id)) setLastFlow(id);
     scroller.current?.scrollTo({ top: 0 });
   };
-  const askAgent = (step: Step, kind: "do" | "walk") => setChatRequest((p) => ({ n: (p?.n ?? 0) + 1, step, kind }));
+  const askAgent = (step: Step, kind: "do" | "walk" | "stuck") => setChatRequest((p) => ({ n: (p?.n ?? 0) + 1, step, kind }));
 
   return (
     <div className="flex">
@@ -240,6 +239,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
               </button>
             ))}
           </div>
+          <button onClick={() => focusStep && askAgent(focusStep, "stuck")}
+            className="mt-2 mx-2.5 text-left text-[12.5px] text-accent hover:underline">✦ Stuck? Ask Composio Agent</button>
         </div>
       </nav>
 
@@ -542,7 +543,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   function stepPage(s: Step) {
     const isDone = done.includes(s.id);
     const n = steps.indexOf(s) + 1;
-    const notes = notesFor(s);
     const isScope = scopeStep?.id === s.id;
     const agentDoable = s.owner !== "developer" && !!s.agentCan;
     return (
@@ -562,17 +562,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           </div>
         )}
         {s.irreversible && <div className="rounded-lg border border-bad/30 bg-bad-bg p-3 text-[13px] text-bad">Can't be undone: {s.irreversible}</div>}
-        {notes.length > 0 && (
-          <ul className="flex flex-col gap-1.5">
-            {notes.map((nt) => (
-              <li key={nt.text} className="flex gap-2.5 text-[13px] leading-snug">
-                <span className={`label shrink-0 w-[74px] pt-[2px] ${NOTE_STYLE[nt.kind][1]}`}>{NOTE_STYLE[nt.kind][0]}</span>
-                <span>{nt.text}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {showTips && s.beginnerTip && <div className="text-[13px] rounded-lg bg-info-bg text-info px-3 py-2">New to this? {s.beginnerTip}</div>}
+        {/* On wide screens these live in the right panel under "This step". */}
+        <div className="xl:hidden">{stepTips(s)}</div>
         {!isScope && <div className="card p-3 text-[13px] flex flex-col gap-1">
           <div><span className="text-muted">Done when: </span>{s.expected}</div>
           {s.dependsOn && s.dependsOn.length > 0 && (
@@ -602,6 +593,30 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         </div>
         )}
       </section>
+    );
+  }
+
+  function hasTips(s: Step) {
+    return notesFor(s).length > 0 || (showTips && !!s.beginnerTip);
+  }
+  function stepTips(s: Step) {
+    const notes = notesFor(s);
+    if (!hasTips(s)) return null;
+    return (
+      <div className="flex flex-col gap-2.5">
+        {notes.map((nt) => (
+          <div key={nt.text} className="leading-snug">
+            <div className={`label text-[10.5px] mb-0.5 ${NOTE_STYLE[nt.kind][1]}`}>{NOTE_STYLE[nt.kind][0]}</div>
+            <div className="text-[13px]">{nt.text}</div>
+          </div>
+        ))}
+        {showTips && s.beginnerTip && (
+          <div className="leading-snug">
+            <div className="label text-[10.5px] mb-0.5 !text-info">New to this?</div>
+            <div className="text-[13px]">{s.beginnerTip}</div>
+          </div>
+        )}
+      </div>
     );
   }
 
@@ -639,21 +654,13 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             <span className="font-mono text-[12px]">{required.filter((s) => done.includes(s.id)).length}/{required.length} steps</span>
           </div>
           <div className="h-1.5 bg-raised rounded mb-3"><div className="h-1.5 bg-accent rounded" style={{ width: `${pct}%` }} /></div>
-          {nextStep ? (
-            <>
-              <div className="label mb-1">Next action</div>
-              <button className="text-left font-medium hover:underline" onClick={() => jump(`step:${nextStep.id}`)}>
-                {nextStep.title}
-              </button>
-            </>
-          ) : (
-            <div className="text-ok">All required steps checked. That's your record, not the provider's approval.</div>
+          {!nextStep && <div className="text-ok">All required steps checked. That's your record, not the provider's approval.</div>}
+          {focusStep && hasTips(focusStep) && (
+            <div className="mt-1 pt-3 border-t border-line">
+              <div className="label mb-2">This step</div>
+              {stepTips(focusStep)}
+            </div>
           )}
-        </div>
-        <div className="text-[12px] text-muted flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span>{LEVEL_LABEL[profile.level]}</span>
-          <Link href="/profile" className="link">Edit</Link>
-          {profile.level !== "new" && <button className="link" onClick={() => setShowTips((v) => !v)}>{showTips ? "Hide tips" : "Beginner tips"}</button>}
         </div>
       </div>
     );
@@ -662,7 +669,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
 
 function FloatingChat({ guide, done, nextStep, onDone, context, request, quietStepId, onShowStep, onApplyScopes }: {
   guide: Guide; done: string[]; nextStep?: Step; onDone: (id: string) => void; context: AssistContext;
-  request?: { n: number; step: Step; kind: "do" | "walk" };
+  request?: { n: number; step: Step; kind: "do" | "walk" | "stuck" };
   /** No pop-up for this step: the page itself is the action (e.g. confirming scopes). */
   quietStepId?: string;
   onShowStep: (s: Step) => void; onApplyScopes: (scopes: string[]) => void;
@@ -679,10 +686,12 @@ function FloatingChat({ guide, done, nextStep, onDone, context, request, quietSt
     return () => clearTimeout(t);
   }, [nextStep, dismissed, quietStepId]);
 
-  const ask = (step: Step, kind: "do" | "walk") => {
+  const ask = (step: Step, kind: "do" | "walk" | "stuck") => {
     onShowStep(step);
     const req: Omit<AgentRequest, "id"> = kind === "do"
       ? { mode: "step", stepId: step.id, display: `Do it: ${step.title}`, text: `Do step ${step.id} ("${step.title}") for me: ${step.agentCan ?? step.detail}` }
+      : kind === "stuck"
+      ? { display: `I'm stuck on: ${step.title}`, text: `I'm stuck on step ${step.id} ("${step.title}"). Ask me for the exact error or symptom if you need it, otherwise give the most likely cause and the fix, using the guide's troubleshooting entries.` }
       : { display: `Walk me through: ${step.title}`, text: `Walk me through step ${step.id} ("${step.title}"): exactly what to click, and the one thing most likely to go wrong.` };
     setAutoSend((prev) => ({ id: (prev?.id ?? 0) + 1, ...req }));
     setNudge(false);
