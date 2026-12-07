@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Guide } from "@/lib/types";
 import { useProfile } from "@/lib/profile";
 import { readEvents } from "@/lib/readStream";
@@ -8,7 +8,7 @@ import { Markdown } from "./Markdown";
 
 type Msg = { role: "user" | "assistant"; content: string; notes?: string[]; error?: boolean };
 
-export function AgentChat({ guide, done }: { guide: Guide; done: string[] }) {
+export function AgentChat({ guide, done, autoSend }: { guide: Guide; done: string[]; autoSend?: { id: number; text: string } }) {
   const [profile] = useProfile();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -22,6 +22,15 @@ export function AgentChat({ guide, done }: { guide: Guide; done: string[] }) {
     past[0] ? `Explain ${guide.provider}'s setup in terms of how ${appName(past[0])} works` : `Explain the terminology simply`,
     `How do I avoid getting rejected in review?`,
   ];
+
+  const lastAuto = useRef(0);
+  useEffect(() => {
+    if (autoSend && autoSend.id !== lastAuto.current) {
+      lastAuto.current = autoSend.id;
+      send(autoSend.text);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSend]);
 
   async function send(text: string) {
     if (!text.trim() || busy) return;

@@ -489,7 +489,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         {glance()}
       </aside>
 
-      <FloatingChat guide={guide} done={done} />
+      <FloatingChat guide={guide} done={done} nextStep={nextStep} intent={intent} onDone={toggleDone} />
     </div>
   );
 
@@ -546,18 +546,62 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   }
 }
 
-function FloatingChat({ guide, done }: { guide: Guide; done: string[] }) {
+function FloatingChat({ guide, done, nextStep, intent, onDone }: { guide: Guide; done: string[]; nextStep?: Step; intent: string; onDone: (id: string) => void }) {
   const [open, setOpen] = useState(false);
+  const [nudge, setNudge] = useState(false);
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const [autoSend, setAutoSend] = useState<{ id: number; text: string } | undefined>();
+
+  // Pop up with the next step shortly after the guide opens, and again whenever the next step changes.
+  useEffect(() => {
+    if (!nextStep || dismissed === nextStep.id) return;
+    const t = setTimeout(() => setNudge(true), 1200);
+    return () => clearTimeout(t);
+  }, [nextStep, dismissed]);
+
+  const ask = (text: string) => {
+    setAutoSend({ id: Date.now(), text });
+    setNudge(false);
+    setOpen(true);
+  };
+  const useCase = intent ? ` My use case: ${intent}.` : "";
+  const agentDoable = nextStep && nextStep.owner !== "developer" && nextStep.agentCan;
+
   return (
     <>
-      {open && (
-        <div className="fixed z-30 inset-0 sm:inset-auto sm:bottom-20 sm:right-5 sm:w-[400px] sm:h-[600px] sm:max-h-[calc(100vh-110px)] bg-panel sm:rounded-xl border border-line-strong shadow-2xl flex flex-col overflow-hidden">
-          <button className="absolute top-2.5 right-3 text-muted hover:text-fg text-[18px] leading-none" onClick={() => setOpen(false)} aria-label="Minimize">–</button>
-          <AgentChat guide={guide} done={done} />
+      {/* Keep the chat mounted so the conversation survives minimizing. */}
+      <div className={`${open ? "flex" : "hidden"} fixed z-30 inset-0 sm:inset-auto sm:bottom-20 sm:right-5 sm:w-[400px] sm:h-[600px] sm:max-h-[calc(100vh-110px)] bg-panel sm:rounded-xl border border-line-strong shadow-2xl flex-col overflow-hidden`}>
+        <button className="absolute top-2.5 right-3 text-muted hover:text-fg text-[18px] leading-none" onClick={() => setOpen(false)} aria-label="Minimize">–</button>
+        <AgentChat guide={guide} done={done} autoSend={autoSend} />
+      </div>
+
+      {!open && nudge && nextStep && (
+        <div className="fixed z-30 bottom-20 right-5 w-[340px] bg-panel border border-line-strong rounded-xl shadow-2xl p-4 text-[13px]">
+          <button className="absolute top-2 right-3 text-muted hover:text-fg" aria-label="Dismiss" onClick={() => { setNudge(false); setDismissed(nextStep.id); }}>×</button>
+          <div className="label mb-1.5">✦ Suggested next step</div>
+          <div className="font-medium text-[14px] pr-4">{nextStep.title}</div>
+          <p className="text-muted mt-1 line-clamp-3">{nextStep.detail}</p>
+          <div className="mt-2"><OwnerBadge owner={nextStep.owner} /></div>
+          {agentDoable && <p className="text-accent text-[12px] mt-2">I can: {nextStep.agentCan}</p>}
+          <div className="flex flex-wrap gap-2 mt-3">
+            {agentDoable ? (
+              <button className="btn btn-primary" onClick={() => ask(`Do this step for me now: "${nextStep.title}". ${nextStep.agentCan}.${useCase} Give me the finished output, then tell me exactly what I need to confirm or do myself.`)}>
+                Let the agent do it
+              </button>
+            ) : (
+              <button className="btn btn-primary" onClick={() => ask(`Walk me through this step: "${nextStep.title}". What exactly do I click, and what should I watch out for?${useCase}`)}>
+                Walk me through it
+              </button>
+            )}
+            <button className="btn btn-ghost" onClick={() => { onDone(nextStep.id); setNudge(false); }}>Mark done</button>
+          </div>
+          {!agentDoable && <p className="text-[11px] text-faint mt-2">This step needs you (sign-in, verification or a submission). The agent can guide you.</p>}
         </div>
       )}
-      <button onClick={() => setOpen((v) => !v)} className="fixed z-30 bottom-5 right-5 btn btn-primary shadow-lg !rounded-full !px-4 !py-2.5">
-        {open ? "Close" : "✦ Ask the agent"}
+
+      <button onClick={() => { setOpen((v) => !v); setNudge(false); }} className="fixed z-30 bottom-5 right-5 btn btn-primary shadow-lg !rounded-full !px-4 !py-2.5">
+        {open ? "Minimize" : "✦ Ask the agent"}
+        {!open && !nudge && nextStep && <span className="w-2 h-2 rounded-full bg-accent" />}
       </button>
     </>
   );
