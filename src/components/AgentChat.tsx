@@ -8,7 +8,7 @@ import { Markdown } from "./Markdown";
 
 type Msg = { role: "user" | "assistant"; content: string; notes?: string[]; error?: boolean };
 
-export function AgentChat({ guide, done, autoSend }: { guide: Guide; done: string[]; autoSend?: { id: number; text: string } }) {
+export function AgentChat({ guide, done, autoSend, pinned }: { guide: Guide; done: string[]; autoSend?: { id: number; text: string }; pinned?: React.ReactNode }) {
   const [profile] = useProfile();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -69,6 +69,7 @@ export function AgentChat({ guide, done, autoSend }: { guide: Guide; done: strin
         <div className="font-medium text-[14px]">✦ Ask the agent</div>
         <div className="text-[12px] text-muted">Blockers, scopes, review prep for {guide.provider}. Don't paste secrets.</div>
       </div>
+      {pinned}
       <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
         {msgs.length === 0 && (
           <div className="flex flex-col gap-2">

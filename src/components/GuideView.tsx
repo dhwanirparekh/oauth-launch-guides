@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { Capability, Guide, Step } from "@/lib/types";
 import { CONCEPTS } from "@/lib/types";
@@ -53,7 +53,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const [selected, setSelected] = useState<string[]>([]);
   const [copied, setCopied] = useState<string | null>(null);
   const [showTips, setShowTips] = useState(false);
-  const [mode, setMode] = useState<"all" | "focus">("all");
+  const [mode, setMode] = useState<"all" | "focus">("focus");
+  const scroller = useRef<HTMLDivElement>(null);
   const [focus, setFocus] = useState("readiness");
   const [visible, setVisible] = useState("readiness");
 
@@ -140,7 +141,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const show = (id: string) => mode === "all" || focus === id;
   const fi = sectionIds.indexOf(focus);
   const jump = (id: string) => {
-    if (mode === "focus") { setFocus(id); window.scrollTo({ top: 0 }); }
+    if (mode === "focus") { setFocus(id); scroller.current?.scrollTo({ top: 0 }); }
     else document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
@@ -149,7 +150,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
       {/* Left: section navigation */}
       <nav className="hidden lg:flex flex-col w-[210px] shrink-0 sticky top-0 h-screen border-r border-line px-3 py-6 gap-4">
         <div className="flex rounded-md border border-line-strong p-0.5 text-[12px]">
-          {(["all", "focus"] as const).map((m) => (
+          {(["focus", "all"] as const).map((m) => (
             <button key={m} onClick={() => setMode(m)} className={`flex-1 rounded px-2 py-1 ${mode === m ? "bg-raised text-fg" : "text-muted hover:text-fg"}`}>
               {m === "all" ? "Full guide" : "One at a time"}
             </button>
@@ -168,12 +169,13 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         </div>
       </nav>
 
-      <div className="flex-1 min-w-0 px-6 lg:px-10 py-8 max-w-[880px]">
+      <div className={`flex-1 min-w-0 px-6 lg:px-10 max-w-[880px] ${mode === "focus" ? "h-screen flex flex-col pt-6 pb-4" : "py-8"}`}>
         {/* Identity */}
-        <div className="mb-8">
+        <div className={mode === "focus" ? "shrink-0 mb-4" : "mb-8"}>
           <div className="flex items-center gap-3 mb-2">
             <AppIcon domain={guide.website?.replace(/^https?:\/\//, "")} name={guide.provider} size={28} />
-            <h1 className="text-[24px] font-semibold tracking-tight">{guide.provider} · {guide.product}</h1>
+            <h1 className="text-[24px] font-semibold tracking-tight flex-1 min-w-0">{guide.provider} · {guide.product}</h1>
+            {guideActions()}
           </div>
           <div className="flex flex-wrap items-center gap-2 mb-3">
             <span className={`chip ${guide.source === "library" ? "bg-ok-bg text-ok" : "bg-accent-bg text-accent"}`}>
@@ -182,11 +184,14 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             <span className="chip bg-raised text-muted">researched {guide.lastResearched}</span>
             <span className="chip bg-raised text-muted">OAuth: {guide.oauthSupport}</span>
           </div>
-          <p className="text-[15px] leading-relaxed text-fg/90">{guide.summary}</p>
+          {mode === "all" && <p className="text-[15px] leading-relaxed text-fg/90">{guide.summary}</p>}
         </div>
 
+        <div ref={scroller} className={mode === "focus" ? "flex-1 min-h-0 overflow-y-auto -mx-2 px-2 pb-6" : ""}>
+        {mode === "focus" && focus === "readiness" && <p className="text-[15px] leading-relaxed text-fg/90 mb-8">{guide.summary}</p>}
+
         {/* Compact at-a-glance for smaller screens */}
-        <div className="xl:hidden mb-8">{glance()}</div>
+        {(mode === "all" || focus === "readiness") && <div className="xl:hidden mb-8">{glance()}</div>}
 
         <div className="flex flex-col gap-10">
           {/* Readiness */}
@@ -476,10 +481,16 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             </ol>
           </Section>)}
         </div>
+        </div>
         {mode === "focus" && (
-          <div className="flex justify-between mt-10 pt-4 border-t border-line">
-            <button className="btn btn-ghost" disabled={fi <= 0} onClick={() => jump(sectionIds[fi - 1])}>← {fi > 0 ? toc.find(([id]) => id === sectionIds[fi - 1])?.[1] : ""}</button>
-            {fi < sectionIds.length - 1 && <button className="btn btn-primary" onClick={() => jump(sectionIds[fi + 1])}>{toc.find(([id]) => id === sectionIds[fi + 1])?.[1]} →</button>}
+          <div className="shrink-0 flex items-center gap-3 pt-3 border-t border-line">
+            <button className="btn btn-ghost w-[220px] justify-start truncate" disabled={fi <= 0} onClick={() => jump(sectionIds[fi - 1])}>
+              ← {fi > 0 ? toc.find(([id]) => id === sectionIds[fi - 1])?.[1] : "Previous"}
+            </button>
+            <span className="flex-1 text-center font-mono text-[12px] text-muted">{fi + 1} / {sectionIds.length}</span>
+            <button className="btn btn-primary w-[220px] justify-end truncate" disabled={fi >= sectionIds.length - 1} onClick={() => jump(sectionIds[fi + 1])}>
+              {fi < sectionIds.length - 1 ? toc.find(([id]) => id === sectionIds[fi + 1])?.[1] : "Last section"} →
+            </button>
           </div>
         )}
       </div>
@@ -493,12 +504,9 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     </div>
   );
 
-  function glance() {
+  function guideActions() {
     return (
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <div className="label">At a glance</div>
-          <div className="flex gap-1">
+      <div className="flex gap-1 shrink-0" aria-label="Share or download this guide">
             <IconBtn label={copied === "link" ? "Link copied" : "Copy share link"} onClick={() => copy("link")} done={copied === "link"}>
               <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
             </IconBtn>
@@ -511,7 +519,13 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
               <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
             </IconBtn>
           </div>
-        </div>
+    );
+  }
+
+  function glance() {
+    return (
+      <div className="flex flex-col gap-4">
+        <div className="label">At a glance</div>
         <div className="card p-4 flex flex-col gap-3 text-[13px]">
           <div className="flex items-center justify-between"><span className="text-muted">Difficulty</span><DifficultyMeter value={r.difficulty} /></div>
           <div className="font-medium -mt-1">{r.difficultyLabel}</div>
@@ -567,35 +581,48 @@ function FloatingChat({ guide, done, nextStep, intent, onDone }: { guide: Guide;
   const useCase = intent ? ` My use case: ${intent}.` : "";
   const agentDoable = nextStep && nextStep.owner !== "developer" && nextStep.agentCan;
 
+  // The suggested next step: shown as the pop-up nudge, and pinned at the top of the open chat.
+  function nextCard(compact: boolean) {
+    if (!nextStep) return null;
+    return (
+      <>
+        <div className="label mb-1.5">✦ Suggested next step</div>
+        <div className="flex items-start gap-2">
+          <div className="font-medium text-[14px] pr-4 flex-1">{nextStep.title}</div>
+          {compact && <OwnerBadge owner={nextStep.owner} />}
+        </div>
+        {!compact && <p className="text-muted mt-1 line-clamp-3">{nextStep.detail}</p>}
+        {!compact && <div className="mt-2"><OwnerBadge owner={nextStep.owner} /></div>}
+        {agentDoable && !compact && <p className="text-accent text-[12px] mt-2">I can: {nextStep.agentCan}</p>}
+        <div className={`flex flex-wrap gap-2 ${compact ? "mt-2" : "mt-3"}`}>
+          {agentDoable ? (
+            <button className={`btn btn-primary ${compact ? "!py-1 !text-[12px]" : ""}`} onClick={() => ask(`Do this step for me now: "${nextStep.title}". ${nextStep.agentCan}.${useCase} Give me the finished output, then tell me exactly what I need to confirm or do myself.`)}>
+              Let the agent do it
+            </button>
+          ) : (
+            <button className={`btn btn-primary ${compact ? "!py-1 !text-[12px]" : ""}`} onClick={() => ask(`Walk me through this step: "${nextStep.title}". What exactly do I click, and what should I watch out for?${useCase}`)}>
+              Walk me through it
+            </button>
+          )}
+          <button className={`btn btn-ghost ${compact ? "!py-1 !text-[12px]" : ""}`} onClick={() => { onDone(nextStep.id); setNudge(false); }}>Mark done</button>
+        </div>
+        {!agentDoable && !compact && <p className="text-[11px] text-faint mt-2">This step needs you (sign-in, verification or a submission). The agent can guide you.</p>}
+      </>
+    );
+  }
+
   return (
     <>
       {/* Keep the chat mounted so the conversation survives minimizing. */}
       <div className={`${open ? "flex" : "hidden"} fixed z-30 inset-0 sm:inset-auto sm:bottom-20 sm:right-5 sm:w-[400px] sm:h-[600px] sm:max-h-[calc(100vh-110px)] bg-panel sm:rounded-xl border border-line-strong shadow-2xl flex-col overflow-hidden`}>
         <button className="absolute top-2.5 right-3 text-muted hover:text-fg text-[18px] leading-none" onClick={() => setOpen(false)} aria-label="Minimize">–</button>
-        <AgentChat guide={guide} done={done} autoSend={autoSend} />
+        <AgentChat guide={guide} done={done} autoSend={autoSend} pinned={nextStep ? <div className="px-4 py-3 border-b border-line bg-raised/40 text-[13px]">{nextCard(true)}</div> : null} />
       </div>
 
       {!open && nudge && nextStep && (
         <div className="fixed z-30 bottom-20 right-5 w-[340px] bg-panel border border-line-strong rounded-xl shadow-2xl p-4 text-[13px]">
           <button className="absolute top-2 right-3 text-muted hover:text-fg" aria-label="Dismiss" onClick={() => { setNudge(false); setDismissed(nextStep.id); }}>×</button>
-          <div className="label mb-1.5">✦ Suggested next step</div>
-          <div className="font-medium text-[14px] pr-4">{nextStep.title}</div>
-          <p className="text-muted mt-1 line-clamp-3">{nextStep.detail}</p>
-          <div className="mt-2"><OwnerBadge owner={nextStep.owner} /></div>
-          {agentDoable && <p className="text-accent text-[12px] mt-2">I can: {nextStep.agentCan}</p>}
-          <div className="flex flex-wrap gap-2 mt-3">
-            {agentDoable ? (
-              <button className="btn btn-primary" onClick={() => ask(`Do this step for me now: "${nextStep.title}". ${nextStep.agentCan}.${useCase} Give me the finished output, then tell me exactly what I need to confirm or do myself.`)}>
-                Let the agent do it
-              </button>
-            ) : (
-              <button className="btn btn-primary" onClick={() => ask(`Walk me through this step: "${nextStep.title}". What exactly do I click, and what should I watch out for?${useCase}`)}>
-                Walk me through it
-              </button>
-            )}
-            <button className="btn btn-ghost" onClick={() => { onDone(nextStep.id); setNudge(false); }}>Mark done</button>
-          </div>
-          {!agentDoable && <p className="text-[11px] text-faint mt-2">This step needs you (sign-in, verification or a submission). The agent can guide you.</p>}
+          {nextCard(false)}
         </div>
       )}
 
