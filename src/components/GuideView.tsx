@@ -53,7 +53,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const [selected, setSelected] = useState<string[]>([]);
   const [copied, setCopied] = useState<string | null>(null);
   const [showTips, setShowTips] = useState(false);
-  const [mode, setMode] = useState<"all" | "focus">("focus");
+  const [mode] = useState<"all" | "focus">("focus"); // one section at a time
   const scroller = useRef<HTMLDivElement>(null);
   const [focus, setFocus] = useState("readiness");
   const [visible, setVisible] = useState("readiness");
@@ -149,13 +149,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     <div className="flex">
       {/* Left: section navigation */}
       <nav className="hidden lg:flex flex-col w-[210px] shrink-0 sticky top-0 h-screen border-r border-line px-3 py-6 gap-4">
-        <div className="flex rounded-md border border-line-strong p-0.5 text-[12px]">
-          {(["focus", "all"] as const).map((m) => (
-            <button key={m} onClick={() => setMode(m)} className={`flex-1 rounded px-2 py-1 ${mode === m ? "bg-raised text-fg" : "text-muted hover:text-fg"}`}>
-              {m === "all" ? "Full guide" : "One at a time"}
-            </button>
-          ))}
-        </div>
         <div className="flex flex-col gap-0.5">
           {toc.filter(([id]) => sectionIds.includes(id)).map(([id, label], i) => {
             const active = (mode === "focus" ? focus : visible) === id;
