@@ -13,7 +13,7 @@ export function AppIcon({ domain, name, size = 20 }: { domain?: string; name: st
   }
   const host = domain.split("/")[0];
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={`https://www.google.com/s2/favicons?domain=${host}&sz=64`} alt="" width={size} height={size} className="rounded-sm" onError={() => setFailed(true)} />;
+  return <img ref={(el) => { if (el?.complete) { const probe = new Image(); probe.onerror = () => setFailed(true); probe.src = el.src; } }} src={`https://www.google.com/s2/favicons?domain=${host}&sz=64`} alt="" width={size} height={size} className="rounded-sm" onError={() => setFailed(true)} />;
 }
 
 export function AuthBadge({ type }: { type: string }) {

@@ -10,5 +10,5 @@ export function BrandMark({ size = 24 }: { size?: number }) {
     return <span className="rounded-md bg-primary text-primary-fg grid place-items-center text-[13px] font-bold" style={{ width: size, height: size }}>C</span>;
   }
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={LOGO} alt="Composio" width={size} height={size} className="brand-mark object-contain" onError={() => setFailed(true)} />;
+  return <img ref={(el) => { if (el?.complete) { const probe = new Image(); probe.onerror = () => setFailed(true); probe.src = el.src; } }} src={LOGO} alt="Composio" width={size} height={size} className="brand-mark object-contain" onError={() => setFailed(true)} />;
 }

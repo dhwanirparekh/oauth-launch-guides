@@ -21,12 +21,11 @@ export function Sidebar() {
 
   return (
     <aside className={`${collapsed ? "w-[56px]" : "w-[220px]"} shrink-0 border-r border-line bg-panel hidden md:flex flex-col sticky top-0 h-screen transition-[width] duration-150`}>
-      <div className={`py-3 flex items-center gap-2 border-b border-line ${collapsed ? "flex-col px-2" : "px-3"}`}>
+      <div className={`py-3 flex items-center gap-2 border-b border-line ${collapsed ? "justify-center px-2" : "px-3"}`}>
         <button onClick={() => setCollapsed((c) => !c)} aria-label={collapsed ? "Expand menu" : "Collapse menu"} title={collapsed ? "Expand menu" : "Collapse menu"}
-          className="w-8 h-8 shrink-0 rounded-md grid place-items-center text-muted hover:text-fg hover:bg-raised">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" /></svg>
+          className="w-8 h-8 shrink-0 rounded-md grid place-items-center hover:bg-raised">
+          <BrandMark size={22} />
         </button>
-        <Link href="/" aria-label="Home" className="w-6 h-6 shrink-0 grid place-items-center"><BrandMark size={22} /></Link>
         {!collapsed && (
           <div className="leading-tight flex-1 min-w-0">
             <div className="text-[13px] font-semibold">OAuth Launch Guide</div>

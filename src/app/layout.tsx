@@ -10,6 +10,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 export const metadata: Metadata = {
   title: "OAuth Launch Guide",
   description: "An agent that helps developers set up and get approval for their own OAuth apps.",
+  icons: { icon: "https://composio.dev/logos/composio-black.svg" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
