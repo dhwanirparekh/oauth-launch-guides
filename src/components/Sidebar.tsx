@@ -20,7 +20,11 @@ export function Sidebar() {
 
   return (
     <aside className={`${collapsed ? "w-[56px]" : "w-[220px]"} shrink-0 border-r border-line bg-panel hidden md:flex flex-col sticky top-0 h-screen transition-[width] duration-150`}>
-      <div className={`py-4 flex items-center gap-2 border-b border-line ${collapsed ? "justify-center px-2" : "px-4"}`}>
+      <div className={`py-3 flex items-center gap-2 border-b border-line ${collapsed ? "flex-col px-2" : "px-3"}`}>
+        <button onClick={() => setCollapsed((c) => !c)} aria-label={collapsed ? "Expand menu" : "Collapse menu"} title={collapsed ? "Expand menu" : "Collapse menu"}
+          className="w-8 h-8 shrink-0 rounded-md grid place-items-center text-muted hover:text-fg hover:bg-raised">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" /></svg>
+        </button>
         <Link href="/" className="w-6 h-6 shrink-0 rounded-md bg-primary text-primary-fg grid place-items-center text-[13px] font-bold">O</Link>
         {!collapsed && (
           <div className="leading-tight flex-1 min-w-0">
@@ -41,29 +45,7 @@ export function Sidebar() {
           );
         })}
       </nav>
-      <ThemeToggle collapsed={collapsed} />
-      <button onClick={() => setCollapsed((c) => !c)} title={collapsed ? "Expand menu" : "Collapse menu"}
-        className={`mx-2 mb-2 px-2.5 py-1.5 rounded-md text-[12px] text-muted hover:text-fg hover:bg-raised flex items-center gap-2 ${collapsed ? "justify-center" : ""}`}>
-        <span>{collapsed ? "»" : "«"}</span>{!collapsed && "Collapse"}
-      </button>
     </aside>
   );
 }
 
-function ThemeToggle({ collapsed }: { collapsed: boolean }) {
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
-  useEffect(() => setTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark"), []);
-  const flip = () => {
-    const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
-    document.documentElement.dataset.theme = next;
-    localStorage.setItem("olg.theme", next);
-  };
-  const label = theme === "dark" ? "Light mode" : "Dark mode";
-  return (
-    <button onClick={flip} title={label}
-      className={`mt-auto mx-2 px-2.5 py-1.5 rounded-md text-[12px] text-muted hover:text-fg hover:bg-raised flex items-center gap-2 ${collapsed ? "justify-center" : ""}`}>
-      <span>{theme === "dark" ? "☀" : "☾"}</span>{!collapsed && label}
-    </button>
-  );
-}

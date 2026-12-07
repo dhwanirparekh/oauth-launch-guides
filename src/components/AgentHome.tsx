@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { matchApp } from "@/lib/catalog";
+import { AppIcon } from "@/components/ui";
 
 const AUDIENCES = ["Just me (testing)", "My own team / company", "External customers (production)"];
 const EXAMPLES = [
@@ -63,7 +64,11 @@ export function AgentHome() {
       <div className="flex flex-wrap items-center gap-2 mt-3 text-[12px] text-muted">
         <span>Try:</span>
         {EXAMPLES.map((x) => (
-          <button key={x.app} className="chip bg-raised text-muted hover:text-fg" onClick={() => { setApp(x.app); setIntent(x.intent); }}>{x.app}: {x.intent.toLowerCase()}</button>
+          <button key={x.app} onClick={() => { setApp(x.app); setIntent(x.intent); }}
+            className="inline-flex items-center gap-2 h-9 pl-2 pr-3 rounded-lg border border-line bg-raised text-[12.5px] text-muted hover:text-fg hover:border-muted transition-colors">
+            <AppIcon domain={matchApp(x.app)?.domain} name={x.app} size={18} />
+            <span><span className="text-fg font-medium">{x.app}</span> · {x.intent.toLowerCase()}</span>
+          </button>
         ))}
       </div>
 

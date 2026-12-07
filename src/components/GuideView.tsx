@@ -485,7 +485,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
       </div>
 
       {/* Right: at a glance */}
-      <aside className="hidden xl:block w-[300px] shrink-0 sticky top-0 h-screen overflow-y-auto border-l border-line p-5">
+      <aside className="hidden xl:block w-[300px] shrink-0 sticky top-0 h-screen overflow-y-auto border-l border-line px-5 pb-5 pt-14">
         {glance()}
       </aside>
 
