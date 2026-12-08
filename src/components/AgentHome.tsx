@@ -11,6 +11,7 @@ const EXAMPLES = [
   { app: "Gmail", intent: "Read incoming support emails and send replies" },
   { app: "Instagram", intent: "Publish posts and reply to comments for my clients" },
   { app: "HubSpot", intent: "Create contacts and log notes from sales calls" },
+  { app: "Slack", intent: "Post daily summaries and answer questions in channels" },
 ];
 
 export function AgentHome() {
@@ -63,8 +64,9 @@ export function AgentHome() {
         </div>
       </form>
 
-      <div className="flex flex-wrap items-center gap-2 mt-3 text-[12px] text-muted">
-        <span>Try:</span>
+      <div className="mt-3 text-[12px] text-muted">
+        <div className="mb-2">Try:</div>
+        <div className="flex flex-wrap items-center gap-2">
         {EXAMPLES.map((x) => (
           <button key={x.app} onClick={() => { setApp(x.app); setIntent(x.intent); }}
             className="inline-flex items-center gap-2 h-9 pl-2 pr-3 rounded-lg border border-line bg-raised text-[12.5px] text-muted hover:text-fg hover:border-muted transition-colors">
@@ -72,6 +74,7 @@ export function AgentHome() {
             <span><span className="text-fg font-medium">{x.app}</span> · {x.intent.toLowerCase()}</span>
           </button>
         ))}
+        </div>
       </div>
 
     </div>
