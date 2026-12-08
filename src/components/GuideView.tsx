@@ -107,12 +107,16 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const [focus, setFocus] = useState("prereqs");
   const [lastFlow, setLastFlow] = useState(`step:${allSteps[0].id}`);
   const [visitedStep, setVisitedStep] = useState(false);
+  // Whether the developer confirmed they want their own OAuth app (after seeing the faster paths), per setup.
+  const [ownApp, setOwnApp] = useState(false);
   const [chatRequest, setChatRequest] = useState<{ n: number; step: Step; kind: "do" | "ask" | "stuck" } | undefined>();
   const [audience, setAudience] = useState<string | null>(null);
   useEffect(() => setAudience(new URLSearchParams(window.location.search).get("audience") || localStorage.getItem("olg.audience") || ""), []);
   // Each setup (app + who connects) keeps its own progress and values, so a new audience starts fresh.
   const setupId = audience ? `${guide.id}@${audience.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}` : guide.id;
   const progressKey = audience === null ? "" : `olg.progress.${setupId}`;
+  useEffect(() => { if (audience !== null) setOwnApp(localStorage.getItem(`olg.ownApp.${setupId}`) === "1" || !!localStorage.getItem(`olg.progress.${setupId}`)?.includes('"')); }, [audience, setupId]);
+  const chooseOwnApp = (yes: boolean) => { setOwnApp(yes); if (yes) localStorage.setItem(`olg.ownApp.${setupId}`, "1"); else localStorage.removeItem(`olg.ownApp.${setupId}`); };
 
   useEffect(() => {
     if (!progressKey) return;
@@ -276,6 +280,21 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   };
 
   const r = guide.readiness;
+  // Faster paths than your own OAuth app, as a scannable list: what it is, when it fits, what you give up.
+  const altList = () => (
+    <div className="card divide-y divide-line text-[13px]">
+      {guide.alternatives.map((a) => (
+        <div key={a.name} className="p-3 grid sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
+          <div>
+            <div className="font-medium">{a.name}</div>
+            <div className="text-muted text-[12.5px] mt-0.5">{a.summary}</div>
+          </div>
+          <div><div className="label !text-[10px] mb-0.5">Best for</div>{a.when}</div>
+          <div><div className="label !text-[10px] mb-0.5">Trade-off</div><span className="text-muted">{a.limitations}</span></div>
+        </div>
+      ))}
+    </div>
+  );
   // Which prerequisites this developer needs: decided from the audience and selected scopes, or asked in the chat.
   const prereqView = (() => {
     const external = !!audience && !internal;
@@ -310,8 +329,9 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const focusStep = focus.startsWith("step:") ? allSteps.find((st) => `step:${st.id}` === focus) : undefined;
   // Values this page still needs from the developer. Composio Agent asks for them in the chat, one at a time,
   // and each answer fills the page; nothing is made up.
+  const deciding = guide.alternatives.length > 0 && !ownApp;
   const missing: FormRow[] = focus === "prereqs"
-    ? prereqView.ask.map(({ p }) => ({ label: p.item, value: "", key: p.when!.ask!.key, ask: p.when!.ask!.question }))
+    ? deciding ? [] : prereqView.ask.map(({ p }) => ({ label: p.item, value: "", key: p.when!.ask!.key, ask: p.when!.ask!.question }))
     : (focusStep?.form ?? []).filter((row) => row.key && row.ask && !vars[row.key] && /^<[^>]+>$/.test(fill(row.value, tmplValues).trim()));
   const nextMissing = missing.find((row, i) => missing.findIndex((x) => x.key === row.key) === i);
   const [chatOpenSignal, setChatOpenSignal] = useState(0);
@@ -465,7 +485,26 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           </Section>)}
 
           {/* Prereqs */}
-          {show("prereqs") && (<Section id="prereqs" kicker="Before you start" title="What you need for your setup">
+          {show("prereqs") && guide.alternatives.length > 0 && (
+            ownApp ? (
+              <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted -mb-4">
+                <span className="text-ok">✓</span> Setting up your own OAuth app.
+                <button className="link" onClick={() => chooseOwnApp(false)}>See faster paths</button>
+              </div>
+            ) : (
+              <Section id="paths" kicker="Before you start" title="Do you need your own OAuth app?">
+                <p className="text-[13px] text-muted mb-3">
+                  Your own app shows your brand on the consent screen{r.difficulty >= 3 ? ", but it means Google review and more setup" : ""}. These get you connected sooner.
+                </p>
+                {altList()}
+                <div className="flex flex-wrap items-center gap-3 mt-4">
+                  <button className="btn btn-primary" onClick={() => chooseOwnApp(true)}>Yes, set up my own app</button>
+                  <button className="link text-[12.5px]" onClick={showChat}>Not sure? Ask Composio Agent which fits</button>
+                </div>
+              </Section>
+            )
+          )}
+          {show("prereqs") && (ownApp || guide.alternatives.length === 0) && (<Section id="prereqs" kicker="Before you start" title="What you need for your setup">
             <p className="text-[13px] text-muted mb-3">
               Worked out from who will connect ({audience || "not chosen yet"}){chosen.length ? ` and the ${chosen.length} permission${chosen.length === 1 ? "" : "s"} selected` : ""}. Things the guide creates with you, like the app itself, aren&apos;t listed.
             </p>
@@ -579,16 +618,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
 
           {show("alternatives") && guide.alternatives.length > 0 && (
             <Section id="alternatives" kicker="Alternatives" title="Faster paths, with trade-offs">
-              <div className="grid sm:grid-cols-2 gap-3">
-                {guide.alternatives.map((a) => (
-                  <div key={a.name} className="card p-4 text-[13px]">
-                    <div className="font-medium mb-1">{a.name}</div>
-                    <p>{a.summary}</p>
-                    <p className="text-muted mt-1">Limits: {a.limitations}</p>
-                    <p className="text-muted mt-1">Use when: {a.when}</p>
-                  </div>
-                ))}
-              </div>
+              {altList()}
             </Section>
           )}
 
@@ -634,7 +664,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
                 {fi < flow.length - 1 ? flowLabel(flow[fi + 1]) : "Last step"} →
               </button>
             </>
-          ) : focus === "prereqs" ? (
+          ) : focus === "prereqs" && deciding ? null : focus === "prereqs" ? (
             // Nothing to go back to yet: the only way on is into the steps (or back to where they left off).
             <button className="btn btn-primary h-10 !px-5 ml-auto" onClick={() => jump(resumeAt)}>
               {started ? `Continue ${flowLabel(resumeAt)}` : `Start step 1: ${steps[0].title}`} →
