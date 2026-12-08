@@ -21,6 +21,12 @@ export interface Step {
   title: string;
   detail: string;
   url?: string;
+  /** Button text for url, named for the page it opens (e.g. "Open Gmail API page"). */
+  actionLabel?: string;
+  /** Numbered sub-steps in plain language, instead of a "A → B → C" path. */
+  substeps?: string[];
+  /** CLI commands Composio Agent can run (or hand over) for this step. */
+  agentCommands?: string[];
   /** Exact console labels the developer will see, where verified. */
   uiLabels?: string[];
   dependsOn?: string[];

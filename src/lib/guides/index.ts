@@ -6,8 +6,12 @@ import { canva } from "./canva";
 import { instagram } from "./instagram";
 
 import { STEP_NOTES } from "./stepNotes";
+import { STEP_ACTIONS } from "./stepActions";
 
-const withNotes = (g: Guide): Guide => ({ ...g, steps: g.steps.map((st) => ({ ...st, notes: st.notes ?? STEP_NOTES[g.id]?.[st.id] })) });
+const withNotes = (g: Guide): Guide => ({
+  ...g,
+  steps: g.steps.map((st) => ({ ...st, ...STEP_ACTIONS[g.id]?.[st.id], notes: st.notes ?? STEP_NOTES[g.id]?.[st.id] })),
+});
 
 export const libraryGuides: Record<string, Guide> = Object.fromEntries(
   [gmail, slack, notion, canva, instagram].map((g) => [g.id, withNotes(g)]),

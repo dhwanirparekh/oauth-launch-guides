@@ -96,7 +96,8 @@ export function normalizeGuide(input: unknown, query: string): { ok: true; guide
       uiLabels: arr<string>(s.uiLabels).map(String), dependsOn: arr<string>(s.dependsOn).map(String),
       requirement: oneOf(s.requirement, reqs, "required"), condition: str(s.condition) || undefined,
       expected: str(s.expected), owner: oneOf(s.owner, ["agent", "developer", "agent+developer"] as const, "developer"),
-      agentCan: str(s.agentCan) || undefined, beginnerTip: str(s.beginnerTip) || undefined,
+      agentCan: str(s.agentCan) || undefined, actionLabel: str(s.actionLabel) || undefined,
+      substeps: arr<string>(s.substeps).map(String).filter(Boolean).slice(0, 8), beginnerTip: str(s.beginnerTip) || undefined,
       irreversible: str(s.irreversible) || undefined, evidence: refs(s.evidence),
       notes: arr<Record<string, unknown>>(s.notes)
         .filter((n) => n && typeof n === "object" && typeof n.text === "string" && n.text.trim())

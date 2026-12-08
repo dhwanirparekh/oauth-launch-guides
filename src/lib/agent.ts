@@ -155,6 +155,8 @@ const SUBMIT_GUIDE: Anthropic.Beta.BetaTool = {
             detail: { type: "string" },
             url: { type: "string" },
             uiLabels: { type: "array", items: { type: "string" } },
+            actionLabel: { type: "string", description: "Button text for url, named for the exact page, e.g. 'Open Gmail API page' or 'Create project'. Never just 'Open console'." },
+            substeps: { type: "array", items: { type: "string" }, description: "2–5 short numbered sub-steps in plain sentences (what to click and fill in). Don't write 'A → B → C' paths." },
             dependsOn: ids,
             requirement: req,
             condition: { type: "string" },

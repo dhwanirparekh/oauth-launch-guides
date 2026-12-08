@@ -594,15 +594,29 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     const agentDoable = s.owner !== "developer" && !!s.agentCan;
     return (
       <section id={`step-${s.id}`} className="flex flex-col gap-4">
-        <div>
-          <div className="label mb-1">Step {n} of {steps.length} · {STAGE_LABEL[s.stage]}</div>
-          <h2 className="text-[20px] font-semibold tracking-tight">{s.title}</h2>
-          <div className="flex flex-wrap items-center gap-2 mt-2">
-            {s.requirement === "optional" && <span className="text-[12px] text-muted">Optional</span>}
+        <div className="flex flex-wrap items-start gap-3">
+          <div className="flex-1 min-w-[240px]">
+            <div className="label mb-1">Step {n} of {steps.length} · {STAGE_LABEL[s.stage]}{s.requirement === "optional" ? " · Optional" : ""}</div>
+            <h2 className="text-[20px] font-semibold tracking-tight">{s.title}</h2>
+          </div>
+          {/* The step's own actions sit beside the title: open the exact page, then mark it done. */}
+          <div className="flex items-center gap-2 shrink-0">
+            {s.url && <a className="btn btn-ghost" href={s.url} target="_blank" rel="noreferrer">{s.actionLabel ?? "Open page"} ↗</a>}
+            <button onClick={() => toggleDone(s.id)} className={`btn ${isDone ? "!bg-[#22c55e]/15 !border-[#22c55e]/50 !text-[#22c55e] border" : "btn-ghost"}`}>{isDone ? "✓ Done" : "Mark done"}</button>
           </div>
         </div>
         <p className="text-[14px] leading-relaxed">{s.detail}<EvRefs ids={s.evidence} guide={guide} /></p>
-        {s.uiLabels && s.uiLabels.length > 0 && (
+        {s.substeps && s.substeps.length > 0 && (
+          <ol className="flex flex-col gap-2 text-[14px]">
+            {s.substeps.map((x, i) => (
+              <li key={i} className="flex gap-3">
+                <span className="w-5 h-5 shrink-0 mt-0.5 rounded-full bg-raised border border-line text-[11px] text-muted grid place-items-center">{i + 1}</span>
+                <span className="leading-relaxed">{x}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        {!s.substeps?.length && s.uiLabels && s.uiLabels.length > 0 && (
           <div className="flex flex-wrap items-center gap-1">
             <span className="text-[12px] text-faint mr-1">Look for:</span>
             {s.uiLabels.map((l) => <span key={l} className="chip border-line-strong text-fg">{l}</span>)}
@@ -619,8 +633,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => toggleDone(s.id)} className={`btn ${isDone ? "!bg-[#22c55e]/15 !border-[#22c55e]/50 !text-[#22c55e] border" : "btn-ghost"}`}>{isDone ? "✓ Done" : "Mark done"}</button>
-          {s.url && <a className="btn btn-ghost" href={s.url} target="_blank" rel="noreferrer">Open console ↗</a>}
+          {agentDoable && s.agentCan && <span className="text-[12.5px] text-muted flex-1 min-w-[200px]">{s.agentCan}</span>}
           <span className="flex-1" />
           {agentDoable ? (
             <button className="btn btn-primary" onClick={() => askAgent(s, "do")}>✦ Let Composio Agent do it</button>
@@ -725,7 +738,9 @@ function FloatingChat({ guide, done, nextStep, onDone, context, request, onShowS
   const ask = (step: Step, kind: "do" | "walk" | "stuck") => {
     onShowStep(step);
     const req: Omit<AgentRequest, "id"> = kind === "do"
-      ? { mode: "step", stepId: step.id, display: `Do it: ${step.title}`, text: `Do step ${step.id} ("${step.title}") for me: ${step.agentCan ?? step.detail}` }
+      ? { mode: "step", stepId: step.id, display: `Do it: ${step.title}`, text: `Do step ${step.id} ("${step.title}") for me: ${step.agentCan ?? step.detail}` + (step.agentCommands?.length
+        ? ` You can't sign in to the user's Google account from here, so hand over the exact commands as copy-ready outputs, with placeholders filled from what you know (pick a sensible project id from the app name): ${step.agentCommands.join(" ; ")}. In "You do", say to run them after \`gcloud auth login\`.`
+        : "") }
       : kind === "stuck"
       ? { display: `I'm stuck on: ${step.title}`, text: `I'm stuck on step ${step.id} ("${step.title}"). Ask me for the exact error or symptom if you need it, otherwise give the most likely cause and the fix, using the guide's troubleshooting entries.` }
       : { display: `Walk me through: ${step.title}`, text: `Walk me through step ${step.id} ("${step.title}"): exactly what to click, and the one thing most likely to go wrong.` };
