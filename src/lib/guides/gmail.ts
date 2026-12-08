@@ -21,6 +21,18 @@ export const gmail: Guide = {
   readiness: {
     difficulty: 4,
     difficultyLabel: "Hard for production, easy for testing",
+    byAudience: {
+      testing: {
+        difficulty: 2, difficultyLabel: "Easy: testing mode, no Google review",
+        effortLines: [{ label: "Test client", value: "45–90 min" }],
+        waitLines: [{ label: "Google review", value: "None in Testing" }, { label: "Test users", value: "Up to 100" }, { label: "Refresh tokens", value: "Expire after 7 days" }],
+      },
+      team: {
+        difficulty: 2, difficultyLabel: "Easy if everyone is in your Workspace",
+        effortLines: [{ label: "Setup", value: "45–90 min" }],
+        waitLines: [{ label: "Google review", value: "None (Internal app)" }, { label: "Who can connect", value: "Your Workspace only" }],
+      },
+    },
     rationale:
       "Setup is quick, but reading, drafting or modifying mail uses restricted scopes. Restricted scopes need brand verification, restricted scope verification and, if data touches your servers, a CASA security assessment that repeats every 12 months. Only gmail.send is merely 'sensitive'.",
     time: {

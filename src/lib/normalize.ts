@@ -4,6 +4,22 @@ import { CONCEPTS } from "./types";
 type AnyObj = Record<string, unknown>;
 const arr = <T = AnyObj>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 const str = (v: unknown, d = ""): string => (typeof v === "string" ? v : d);
+const audienceGlance = (v: unknown) => {
+  if (!v || typeof v !== "object") return undefined;
+  const o = v as Record<string, unknown>;
+  const effortLines = lines(o.effortLines), waitLines = lines(o.waitLines);
+  if (!effortLines || !waitLines) return undefined;
+  return {
+    difficulty: Math.min(5, Math.max(1, Math.round(Number(o.difficulty) || 2))) as 1 | 2 | 3 | 4 | 5,
+    difficultyLabel: str(o.difficultyLabel, "Easier for this audience"), effortLines, waitLines,
+  };
+};
+const audienceGlances = (v: unknown) => {
+  if (!v || typeof v !== "object") return undefined;
+  const o = v as Record<string, unknown>;
+  const testing = audienceGlance(o.testing), team = audienceGlance(o.team);
+  return testing || team ? { testing, team } : undefined;
+};
 const lines = (v: unknown) => {
   if (!Array.isArray(v)) return undefined;
   const out = v
@@ -63,6 +79,7 @@ export function normalizeGuide(input: unknown, query: string): { ok: true; guide
     readiness: {
       difficulty: Math.min(5, Math.max(1, Math.round(Number(r.difficulty) || 3))) as Guide["readiness"]["difficulty"],
       difficultyLabel: str(r.difficultyLabel, "Unrated"),
+      byAudience: audienceGlances(r.byAudience),
       rationale: str(r.rationale),
       time: {
         activeEffort: str(t.activeEffort, "Unknown"),

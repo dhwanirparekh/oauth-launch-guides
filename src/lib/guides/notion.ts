@@ -20,6 +20,10 @@ export const notion: Guide = {
   readiness: {
     difficulty: 2,
     difficultyLabel: "Easy, with irreversible choices up front",
+    byAudience: {
+      testing: { difficulty: 1, difficultyLabel: "Easy: no review to connect", effortLines: [{ label: "First API call", value: "20–45 min" }], waitLines: [{ label: "Notion review", value: "None" }] },
+      team: { difficulty: 1, difficultyLabel: "Easy: no review to connect", effortLines: [{ label: "First API call", value: "20–45 min" }], waitLines: [{ label: "Notion review", value: "None" }] },
+    },
     rationale:
       "Few prerequisites and no mandatory review. The main risks are irreversible creation-time choices and confusing 'public' (installable anywhere) with making content public.",
     time: {

@@ -20,6 +20,18 @@ export const instagram: Guide = {
   readiness: {
     difficulty: 5,
     difficultyLabel: "Very hard: multiple gated approvals",
+    byAudience: {
+      testing: {
+        difficulty: 3, difficultyLabel: "Moderate: test with accounts that have a role on your app",
+        effortLines: [{ label: "Test token", value: "1–3 hours" }],
+        waitLines: [{ label: "App Review", value: "None for testers" }, { label: "Who can connect", value: "Accounts with an app role" }],
+      },
+      team: {
+        difficulty: 3, difficultyLabel: "Moderate: add each account as a tester",
+        effortLines: [{ label: "Test token", value: "1–3 hours" }],
+        waitLines: [{ label: "App Review", value: "None for testers" }, { label: "Who can connect", value: "Accounts with an app role" }],
+      },
+    },
     rationale:
       "Three gates stack: developer account onboarding, Business Verification of a portfolio, then App Review per permission. Only Instagram professional accounts work. Our firsthand attempt got credentials but failed at login, so the 'configured' state proved nothing about authorization.",
     time: {

@@ -92,6 +92,20 @@ const SUBMIT_GUIDE: Anthropic.Beta.BetaTool = {
         properties: {
           difficulty: { type: "integer", minimum: 1, maximum: 5 },
           difficultyLabel: { type: "string" },
+          byAudience: {
+            type: "object",
+            description: "The at-a-glance numbers when only the developer tests it ('testing') or only their own team/workspace connects ('team'). Usually lower difficulty and no review wait. Top-level difficulty and time stay for external customers.",
+            properties: Object.fromEntries(["testing", "team"].map((k) => [k, {
+              type: "object",
+              properties: {
+                difficulty: { type: "integer", minimum: 1, maximum: 5 },
+                difficultyLabel: { type: "string" },
+                effortLines: { type: "array", items: { type: "object", properties: { label: { type: "string" }, value: { type: "string" } }, required: ["label", "value"] } },
+                waitLines: { type: "array", items: { type: "object", properties: { label: { type: "string" }, value: { type: "string" } }, required: ["label", "value"] }, description: "Include limits that apply in this mode (e.g. test-user caps, token expiry)." },
+              },
+              required: ["difficulty", "difficultyLabel", "effortLines", "waitLines"],
+            }])),
+          },
           rationale: { type: "string" },
           time: {
             type: "object",

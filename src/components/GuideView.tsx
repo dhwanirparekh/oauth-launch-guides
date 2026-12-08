@@ -716,14 +716,17 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   }
 
   function glance() {
+    // The numbers depend on who connects: testing alone or your own team skips most reviews.
+    const ag = /just me/i.test(audience) ? r.byAudience?.testing : isInternalAudience(audience) ? r.byAudience?.team ?? r.byAudience?.testing : undefined;
     return (
       <div className="flex flex-col gap-4">
         <div className="label">At a glance</div>
         <div className="card p-4 flex flex-col gap-3 text-[13px]">
-          <div className="flex items-center justify-between"><span className="label">Difficulty</span><DifficultyMeter value={r.difficulty} /></div>
-          <div className="font-medium -mt-1">{r.difficultyLabel}</div>
-          <GlanceList title="Your effort" lines={r.time.effortLines} fallback={r.time.activeEffort} />
-          <GlanceList title={`Waiting on ${guide.provider}`} lines={r.time.waitLines} fallback={r.time.externalWait} />
+          <div className="flex items-center justify-between"><span className="label">Difficulty</span><DifficultyMeter value={ag?.difficulty ?? r.difficulty} /></div>
+          <div className="font-medium -mt-1">{ag?.difficultyLabel ?? r.difficultyLabel}</div>
+          <GlanceList title="Your effort" lines={ag?.effortLines ?? r.time.effortLines} fallback={r.time.activeEffort} />
+          <GlanceList title={`Waiting on ${guide.provider}`} lines={ag?.waitLines ?? r.time.waitLines} fallback={r.time.externalWait} />
+          {audience && <div className="text-[11.5px] text-faint -mt-1">For: {audience}</div>}
         </div>
         <div className="card p-4 text-[13px]">
           <div className="flex items-center justify-between mb-2">

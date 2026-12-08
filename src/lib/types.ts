@@ -96,6 +96,13 @@ export interface TimeEstimate {
   waitLines?: GlanceLine[];
 }
 
+export interface AudienceGlance {
+  difficulty: Difficulty;
+  difficultyLabel: string;
+  effortLines: GlanceLine[];
+  waitLines: GlanceLine[];
+}
+
 export interface GlanceLine {
   label: string; // e.g. "Test client"
   value: string; // e.g. "45–90 min"
@@ -146,6 +153,8 @@ export interface Guide {
   readiness: {
     difficulty: Difficulty;
     difficultyLabel: string;
+    /** At-a-glance numbers when only you ("testing") or your own team/workspace ("team") connect. */
+    byAudience?: { testing?: AudienceGlance; team?: AudienceGlance };
     rationale: string;
     time: TimeEstimate;
     cost: string;

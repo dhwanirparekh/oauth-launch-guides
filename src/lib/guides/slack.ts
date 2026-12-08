@@ -20,6 +20,10 @@ export const slack: Guide = {
   readiness: {
     difficulty: 2,
     difficultyLabel: "Easy to start, harder to scale",
+    byAudience: {
+      testing: { difficulty: 1, difficultyLabel: "Easy: install to your own workspace", effortLines: [{ label: "Working install", value: "30–60 min" }], waitLines: [{ label: "Slack review", value: "None" }] },
+      team: { difficulty: 1, difficultyLabel: "Easy: install to your own workspace", effortLines: [{ label: "Working install", value: "30–60 min" }], waitLines: [{ label: "Slack review", value: "None" }] },
+    },
     rationale:
       "No review is needed to distribute an unlisted app. Difficulty comes from terminology (bot vs user scopes, 'install' meaning workspace authorization), the read-history rate limit for non-Marketplace apps, and the long Marketplace queue.",
     time: {

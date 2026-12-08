@@ -20,6 +20,10 @@ export const canva: Guide = {
   readiness: {
     difficulty: 3,
     difficultyLabel: "Moderate, with irreversible choices and a review",
+    byAudience: {
+      testing: { difficulty: 2, difficultyLabel: "Easy: team-only app, no review", effortLines: [{ label: "Test authorization", value: "30–60 min" }], waitLines: [{ label: "Canva review", value: "None for your team" }] },
+      team: { difficulty: 2, difficultyLabel: "Easy: team-only app, no review", effortLines: [{ label: "Test authorization", value: "30–60 min" }], waitLines: [{ label: "Canva review", value: "None for your team" }] },
+    },
     rationale:
       "Credential setup is straightforward, but audience and access model are locked at creation, PKCE is mandatory, secrets are shown only once, and public release waits on a review with no stated timeline.",
     time: {
