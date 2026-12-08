@@ -32,10 +32,10 @@ export function AgentHome() {
 
   return (
     <div className="max-w-[860px] mx-auto px-6 py-14">
-      <div className="label mb-3">✦ Composio Agent · OAuth setup</div>
-      <h1 className="text-[30px] font-semibold tracking-tight leading-tight">Which app does your agent need to connect to?</h1>
+      <div className="label mb-3">✦ Composio Agent · Custom OAuth app setup</div>
+      <h1 className="text-[30px] font-semibold tracking-tight leading-tight">Composio Agent helps you set up and get approval for your own OAuth app</h1>
       <p className="text-muted mt-2 text-[15px]">
-        Tell me the app and what your agent will do with it. I'll work out the scopes, the setup steps, how long approval takes and where you'll need to step in.
+        Tell me which app your agent connects to and what it will do there. I'll work out the scopes, the setup steps, how long approval takes and where you'll need to step in.
       </p>
 
       <form onSubmit={go} className="card p-4 mt-8 flex flex-col gap-3">
