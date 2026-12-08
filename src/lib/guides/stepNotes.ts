@@ -40,7 +40,6 @@ export const STEP_NOTES: Record<string, Record<string, StepNote[]>> = {
     ],
   },
   notion: {
-    n1: [b("Credentials need a working redirect URI. For Composio, copy its callback URL first.")],
     n2: [r("Choosing 'select 1 or more workspaces' blocks a Marketplace listing later.", true)],
     n5: [w("Marketplace review: 5–10 business days.", true), r("Say plainly what the connection does with workspace data.", true)],
   },

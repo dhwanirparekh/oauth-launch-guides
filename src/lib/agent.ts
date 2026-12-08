@@ -64,6 +64,7 @@ Guide rules:
 - Don't add a separate "confirm scopes" step. The step where scopes are entered in the console should have "scope" or "permission" in its title; the app shows the developer's pre-selected scopes there.
 - Fill terminology using these concept keys: ${Object.keys(CONCEPTS).join(", ")}. Explain unfamiliar terms where they appear.
 - Use exact console labels only when you saw them in docs.
+- The redirect URI is always Composio's callback, and the app fills it in. Never add a step just to get or produce it; put it in the form of the step where it's entered, with key redirectUrl.
 - When a console offers a product-specific path (for example a Meta use case named for the product), use it instead of a generic or legacy one such as "Other" plus an app type. If docs disagree, prefer the newest page and say which you followed.
 - If the app doesn't support OAuth for third parties, say so in oauthSupport and explain the alternatives instead of fabricating steps.
 

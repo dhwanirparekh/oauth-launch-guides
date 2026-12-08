@@ -16,7 +16,7 @@ export const notion: Guide = {
     "You don't need a Marketplace listing to go live.",
   ],
   summary:
-    "Notion is one of the easiest providers. No review is needed to use a public OAuth connection, so any workspace can authorize as soon as you've set it up. The traps are upfront: you need the redirect URI before you can create the connection, and the development workspace and installation scope can't be changed later. A Marketplace listing is optional and takes 5–10 business days.",
+    "Notion is one of the easiest providers. No review is needed to use a public OAuth connection, so any workspace can authorize as soon as you've set it up. The traps are upfront: the redirect URI goes in when you create the connection (the guide fills in Composio's), and the development workspace and installation scope can't be changed later. A Marketplace listing is optional and takes 5–10 business days.",
   readiness: {
     difficulty: 2,
     difficultyLabel: "Easy, with irreversible choices up front",
@@ -36,14 +36,13 @@ export const notion: Guide = {
     cost: "Free.",
     prerequisites: [
       { item: "A Notion workspace you own or admin", why: "Becomes the permanent development workspace.", requirement: "required", evidence: ["n-public"] },
-      { item: "Final redirect URI(s)", why: "Required on the creation form, before you get credentials.", requirement: "required", evidence: ["n-public", "fh-notion"] },
       { item: "Marketplace profile", why: "Needed only to list the connection.", requirement: "optional", evidence: ["n-listing"] },
     ],
     irreversibleChoices: [
       "Development workspace can't be changed later.",
       "Installation scope: choosing 'select 1 or more workspaces' blocks a Marketplace listing unless you create a new connection.",
     ],
-    blockingDependencies: ["You need a working redirect URI before credentials exist. For Composio, copy its callback URL first."],
+    blockingDependencies: ["Notion asks for the redirect URI on the creation form. The guide fills in Composio's callback URL there."],
   },
   capabilities: [
     { id: "read", action: "Read pages and databases the user shares", scopes: ["Read content"], sensitivity: "basic", approvalImpact: "No review." },
@@ -66,8 +65,7 @@ export const notion: Guide = {
     { concept: "token_refresh", providerTerm: "Access token from /v1/oauth/token", note: "Check current docs for refresh-token behavior. Not verified in this research." },
   ],
   steps: [
-    { id: "n1", stage: "prepare", title: "Get your redirect URI first", detail: "Notion asks for redirect URIs at creation time. For Composio, copy the callback URL from the Notion auth config.", requirement: "required", expected: "Final HTTPS redirect URI on your clipboard.", owner: "agent+developer", agentCan: "Produce the exact URI for your stack.", evidence: ["fh-notion"] },
-    { id: "n2", stage: "register", title: "Create a public connection", detail: "Pick a name, choose OAuth, paste redirect URIs, set Installable in = Any workspace.", url: "https://www.notion.so/profile/integrations", uiLabels: ["OAuth", "Redirect URIs", "Installable in", "Any workspace"], dependsOn: ["n1"], requirement: "required", expected: "Connection created in your current (now permanent) development workspace.", owner: "developer", irreversible: "Development workspace and installation scope are fixed after creation.", evidence: ["n-public"], beginnerTip: "'Public' only means other workspaces can install it. It doesn't publish anyone's content." },
+    { id: "n2", stage: "register", title: "Create a public connection", detail: "Pick a name, choose OAuth, paste redirect URIs, set Installable in = Any workspace.", url: "https://www.notion.so/profile/integrations", uiLabels: ["OAuth", "Redirect URIs", "Installable in", "Any workspace"], requirement: "required", expected: "Connection created in your current (now permanent) development workspace.", owner: "developer", irreversible: "Development workspace and installation scope are fixed after creation.", evidence: ["n-public"], beginnerTip: "'Public' only means other workspaces can install it. It doesn't publish anyone's content." },
     { id: "n3", stage: "configure", title: "Choose capabilities", detail: "Configuration tab → select only the capabilities selected below. Copy client ID and secret.", uiLabels: ["Configuration", "Capabilities"], dependsOn: ["n2"], requirement: "required", expected: "Client ID and secret stored in your secret manager.", owner: "developer", evidence: ["n-public"] },
     { id: "n4", stage: "authorize", title: "Authorize and share pages", detail: "Run the OAuth flow; in the picker, select at least one page. Then call /v1/search.", dependsOn: ["n3"], requirement: "required", expected: "Search returns the pages you shared. An empty result usually means none were selected.", owner: "agent+developer", agentCan: "Run the test call and explain empty results." },
     { id: "n5", stage: "launch", title: "Optional: list in the Notion Marketplace", detail: "Listings → create a listing (name, description, category, images) linked to the public connection, then submit.", dependsOn: ["n4"], requirement: "optional", expected: "Response by email within 5–10 business days.", owner: "developer", evidence: ["n-listing"] },

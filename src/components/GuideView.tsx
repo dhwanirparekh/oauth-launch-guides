@@ -825,7 +825,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     const isDone = done.includes(s.id);
     const n = steps.indexOf(s) + 1;
     const isScope = scopeStep?.id === s.id;
-    const agentDoable = s.owner !== "developer" && !!s.agentCan;
+    // A step whose values are already on the page (its table, or the scope picker) needs no "prepare this" offer.
+    const agentDoable = s.owner !== "developer" && !!s.agentCan && !s.form?.length && !isScope;
     const auto = automationFor(s);
     const edits = runEdits[s.id] ?? {};
     const run = auto ? buildRun(auto, tmplValues, edits) : undefined;
