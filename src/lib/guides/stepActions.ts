@@ -48,7 +48,7 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
         howTo: [
           "Click Open Google Auth Platform above. It says Google Auth Platform not configured yet. Click Get started.",
           "App information: enter {appName} as the App name, and pick your email (or a Google Group you manage) as the User support email. Click Next.",
-          "Audience: choose External, then Next. Choose Internal only if everyone who connects is in your Google Workspace organization. Don't pick Personal: it can't be undone.",
+          "Audience: choose External, then Next. Internal only shows up for Google Workspace accounts and limits sign-in to your organization, so pick External with a personal Gmail account or when anyone outside your org will connect.",
           "Contact information: enter the email where Google should send notices about the project. Click Next.",
           "Finish: agree to the Google API Services User Data Policy, then click Create.",
           "When the overview shows your app, mark this step done.",
