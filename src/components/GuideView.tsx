@@ -653,7 +653,12 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             {run ? (
               <a className="btn btn-ghost" href={run.t(auto!.open.url)} target="_blank" rel="noreferrer">{auto!.open.label} ↗</a>
             ) : s.url && <a className="btn btn-ghost" href={fill(s.url, tmplValues)} target="_blank" rel="noreferrer">{s.actionLabel ?? "Open page"} ↗</a>}
-            <button onClick={() => toggleDone(s.id)} className={`btn ${isDone ? "!bg-[#22c55e]/15 !border-[#22c55e]/50 !text-[#22c55e] border" : "btn-ghost"}`}>{isDone ? "✓ Done" : "Mark done"}</button>
+            <button onClick={() => {
+              toggleDone(s.id);
+              // Marking a step done moves on to the next one after a beat, so the checkmark is visible first.
+              const next = steps[n];
+              if (!isDone && next) setTimeout(() => jump(`step:${next.id}`), 350);
+            }} className={`btn ${isDone ? "!bg-[#22c55e]/15 !border-[#22c55e]/50 !text-[#22c55e] border" : "btn-ghost"}`}>{isDone ? "✓ Done" : "Mark done"}</button>
           </div>
         </div>
         <p className="text-[14px] leading-relaxed">{fill(s.detail, tmplValues)}<EvRefs ids={s.evidence} guide={guide} /></p>
