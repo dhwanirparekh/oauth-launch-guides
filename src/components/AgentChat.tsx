@@ -40,8 +40,8 @@ const cleanMd = (md: string) => md.split("\n").filter((l) => !/^\s*([-*•]|\d+\
 const resultAsText = (r: StepResult) =>
   [`Result: ${r.headline}`, r.scopes?.length ? `Scopes: ${r.scopes.join(", ")}` : "", r.youDo.length ? `You do: ${r.youDo.join("; ")}` : ""].filter(Boolean).join("\n");
 
-export function AgentChat({ guide, done, autoSend, pinned, context, onDone, onApplyScopes, onStatus, placeholder }: {
-  guide: Guide; done: string[]; autoSend?: AgentRequest; pinned?: React.ReactNode; context?: AssistContext;
+export function AgentChat({ guide, done, autoSend, context, onDone, onApplyScopes, onStatus, placeholder }: {
+  guide: Guide; done: string[]; autoSend?: AgentRequest; context?: AssistContext;
   onDone?: (stepId: string) => void; onApplyScopes?: (scopes: string[]) => void;
   /** Called once each reply finishes, with what (if anything) the agent now needs from the user. */
   onStatus?: (s: AgentStatus | null) => void;
@@ -64,8 +64,6 @@ export function AgentChat({ guide, done, autoSend, pinned, context, onDone, onAp
 
   // Report each finished reply once, so the page can decide whether to ask for the user's attention.
   const reported = useRef(0);
-  const lastMsg = msgs[msgs.length - 1];
-  const waitingOnUser = !busy && !!lastMsg && statusOf(lastMsg, 0)?.kind === "waiting";
   useEffect(() => {
     if (busy || msgs.length === 0 || msgs.length === reported.current) return;
     reported.current = msgs.length;
@@ -123,8 +121,6 @@ export function AgentChat({ guide, done, autoSend, pinned, context, onDone, onAp
         <div className="font-medium text-[14px]">✦ Composio Agent</div>
         <div className="text-[12px] text-muted">Blockers, scopes, review prep for {guide.provider}. Don't paste secrets.</div>
       </div>
-      {/* The suggested next step only shows when the agent isn't already waiting on an answer. */}
-      {!waitingOnUser && !busy && pinned}
       <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
         {msgs.length === 0 && (
           <div className="flex flex-col gap-2">

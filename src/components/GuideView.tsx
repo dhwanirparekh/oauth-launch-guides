@@ -520,7 +520,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
       </aside>
 
       <FloatingChat guide={guide} done={done} onDone={markDone}
-        nextStep={focusStep && !done.includes(focusStep.id) ? focusStep : nextStep}
         context={{
           intent: useCase, audience, selectedScopes: scopes, section: focus, stepId: focusStep?.id,
           steps: steps.map((st, i) => ({ id: st.id, n: i + 1, title: st.title })),
@@ -761,8 +760,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   }
 }
 
-function FloatingChat({ guide, done, nextStep, onDone, context, request, onShowStep, onApplyScopes, onRun }: {
-  guide: Guide; done: string[]; nextStep?: Step; onDone: (id: string) => void; context: AssistContext;
+function FloatingChat({ guide, done, onDone, context, request, onShowStep, onApplyScopes, onRun }: {
+  guide: Guide; done: string[]; onDone: (id: string) => void; context: AssistContext;
   request?: { n: number; step: Step; kind: "do" | "ask" | "stuck" };
   onShowStep: (s: Step) => void; onApplyScopes: (scopes: string[]) => void;
   /** Runs an agent-doable step on its page; returns false when the step has no automation. */
@@ -804,37 +803,12 @@ function FloatingChat({ guide, done, nextStep, onDone, context, request, onShowS
     if (request && request.n !== lastReq.current) { lastReq.current = request.n; ask(request.step, request.kind); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request]);
-  const agentDoable = nextStep && nextStep.owner !== "developer" && nextStep.agentCan;
-
-  // The suggested next step: shown as the pop-up nudge, and pinned at the top of the open chat.
-  function nextCard(compact: boolean) {
-    if (!nextStep) return null;
-    return (
-      <>
-        <div className="label mb-1.5">✦ Suggested next step</div>
-        <div className="font-medium text-[14px] pr-4">{nextStep.title}</div>
-        {!compact && <p className="text-muted mt-1 line-clamp-3">{nextStep.detail}</p>}
-        <div className={`flex flex-wrap gap-2 ${compact ? "mt-2" : "mt-3"}`}>
-          {agentDoable ? (
-            <button className={`btn btn-primary ${compact ? "!py-1 !text-[12px]" : ""}`} onClick={() => ask(nextStep, "do")}>
-              Let Composio Agent do it
-            </button>
-          ) : !compact ? (
-            <button className="btn btn-primary" onClick={() => ask(nextStep, "ask")}>Ask Composio Agent</button>
-          ) : null}
-          <button className={`btn btn-ghost ${compact ? "!py-1 !text-[12px]" : ""}`} onClick={() => onDone(nextStep.id)}>Mark done</button>
-        </div>
-
-      </>
-    );
-  }
-
   return (
     <>
       {/* Keep the chat mounted so the conversation survives minimizing. */}
       <div className={`${open ? "flex" : "hidden"} fixed z-30 inset-0 sm:inset-auto sm:bottom-20 sm:right-5 sm:w-[400px] sm:h-[600px] sm:max-h-[calc(100vh-110px)] bg-panel sm:rounded-xl border border-line-strong shadow-2xl flex-col overflow-hidden`}>
         <button className="absolute top-2.5 right-3 text-muted hover:text-fg text-[18px] leading-none" onClick={() => setOpen(false)} aria-label="Minimize">–</button>
-        <AgentChat guide={guide} done={done} autoSend={autoSend} context={context} onDone={onDone} onApplyScopes={onApplyScopes} onStatus={onStatus} placeholder={askTitle ? `Ask about "${askTitle}"…` : undefined} pinned={nextStep ? <div className="px-4 py-3 border-b border-line bg-raised/40 text-[13px]">{nextCard(true)}</div> : null} />
+        <AgentChat guide={guide} done={done} autoSend={autoSend} context={context} onDone={onDone} onApplyScopes={onApplyScopes} onStatus={onStatus} placeholder={askTitle ? `Ask about "${askTitle}"…` : undefined} />
       </div>
 
       {unseen?.kind === "waiting" && (
