@@ -175,14 +175,13 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const pct = required.length ? Math.round((required.filter((s) => done.includes(s.id)).length / required.length) * 100) : 0;
 
   const chosen = guide.capabilities.filter((c) => selected.includes(c.id));
-  // Filter for the (long) scope list: matches the action, a scope name or a Composio tool.
+  // Filter for the (long) scope list: matches the action, a scope name or an action the permission allows (e.g. "send email").
   const [scopeQuery, setScopeQuery] = useState("");
   const matchesQuery = (c: Capability) => {
     const q = scopeQuery.trim().toLowerCase();
     if (!q) return true;
     return [c.action, ...c.scopes, ...(c.tools ?? []).map((t) => t.replace(/_/g, " "))].some((x) => x.toLowerCase().includes(q));
   };
-  const toolCount = guide.capabilities.reduce((n, c) => n + (c.tools?.length ?? 0), 0);
   const scopes = Array.from(new Set(chosen.flatMap((c) => c.scopes)));
   // Values the agent produced on earlier steps (e.g. the project id), reused by later steps.
   // v2: values saved before the agent run was real (simulated project ids) are dropped.
@@ -728,9 +727,9 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           <div className="text-[12px] text-muted mt-0.5">{c.approvalImpact}<EvRefs ids={c.evidence} guide={guide} /></div>
           {c.tools && c.tools.length > 0 && (
             <details className="mt-1 text-[12px]" onClick={(e) => e.stopPropagation()}>
-              <summary className="cursor-pointer text-faint hover:text-fg" onClick={(e) => e.stopPropagation()}>{c.tools.length} Composio tool{c.tools.length === 1 ? "" : "s"}</summary>
+              <summary className="cursor-pointer text-faint hover:text-fg" onClick={(e) => e.stopPropagation()}>What this lets your agent do</summary>
               <div className="flex flex-wrap gap-1 mt-1.5">
-                {c.tools.map((t) => <span key={t} className="chip bg-raised text-muted">{t}</span>)}
+                {c.tools.map((t) => <span key={t} className="chip bg-raised text-muted">{actionName(t)}</span>)}
               </div>
             </details>
           )}
@@ -794,7 +793,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
               )}
             </div>
             <div className="relative mb-3">
-              <input className="input !pl-8" placeholder={toolCount ? `Search ${guide.capabilities.length} permissions and ${toolCount} Composio tools` : "Search permissions and scopes"}
+              <input className="input !pl-8" placeholder={`Search ${guide.capabilities.length} permissions`}
                 value={scopeQuery} onChange={(e) => setScopeQuery(e.target.value)} />
               <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
             </div>
@@ -813,7 +812,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
               </div>
             )}
             {guide.scopesNote && <p className="text-[12px] text-muted mt-2">{guide.scopesNote}</p>}
-            {toolCount > 0 && <p className="text-[12px] text-faint mt-1">Composio tool lists are from Composio&apos;s toolkit docs; which scope each tool needs is our match to the provider&apos;s API docs.</p>}
       </>
     );
   }
@@ -1090,4 +1088,10 @@ function IconBtn({ label, onClick, done, children }: { label: string; onClick: (
       </svg>
     </button>
   );
+}
+
+/** "SEND_EMAIL" -> "Send email": tool ids read as plain actions. */
+function actionName(tool: string) {
+  const t = tool.replace(/_/g, " ").toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
