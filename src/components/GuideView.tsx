@@ -286,9 +286,11 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
 
   const r = guide.readiness;
   // Faster paths than your own OAuth app, as a scannable list: what it is, when it fits, what you give up.
+  // Only the faster paths that still apply: an "internal" option is moot once the guide is set for your own team.
+  const alts = guide.alternatives.filter((a) => !(/internal/i.test(a.name) && isInternalAudience(audience ?? "")));
   const altList = (withActions = false) => (
     <div className="card divide-y divide-line text-[13px] max-w-[720px]">
-      {guide.alternatives.map((a) => {
+      {alts.map((a) => {
         const managed = /composio/i.test(a.name);
         const internalAlt = /internal/i.test(a.name);
         const docs = TOOLKITS[guide.id]?.source;
@@ -309,14 +311,10 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
               </div>
             )}
             {withActions && internalAlt && (
-              isInternalAudience(audience ?? "") ? (
-                <div className="text-[12.5px] text-ok">✓ Your guide is already set for your own team.</div>
-              ) : (
                 <div className="flex flex-wrap items-center gap-3 mt-0.5">
                   <button className="btn btn-ghost !py-1 text-[12.5px]" onClick={() => switchAudience(INTERNAL_AUDIENCE)}>Switch this guide to my own team</button>
                   <span className="text-[12px] text-faint">You chose {audience || "external customers"} on the first screen. Switching updates the steps and prerequisites.</span>
                 </div>
-              )
             )}
           </div>
         );
@@ -357,7 +355,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     ["rejections", "Avoid rejection"],
     ["alternatives", "Alternatives"],
     ["evidence", "Sources"],
-  ] as const).filter(([id]) => (id === "rejections" ? guide.rejectionRisks.length > 0 : id === "alternatives" ? guide.alternatives.length > 0 : true));
+  ] as const).filter(([id]) => (id === "rejections" ? guide.rejectionRisks.length > 0 : id === "alternatives" ? alts.length > 0 : true));
   // The numbered flow: an overview, then each setup step on its own page.
   const flow = steps.map((st) => `step:${st.id}`);
   const fi = flow.indexOf(focus);
@@ -368,7 +366,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const focusStep = focus.startsWith("step:") ? allSteps.find((st) => `step:${st.id}` === focus) : undefined;
   // Values this page still needs from the developer. Composio Agent asks for them in the chat, one at a time,
   // and each answer fills the page; nothing is made up.
-  const deciding = guide.alternatives.length > 0 && !ownApp;
+  const deciding = alts.length > 0 && !ownApp;
   const missing: FormRow[] = focus === "prereqs"
     ? deciding ? [] : prereqView.ask.map(({ p }) => ({ label: p.item, value: "", key: p.when!.ask!.key, ask: p.when!.ask!.question }))
     : (focusStep?.form ?? []).filter((row) => row.key && row.ask && !vars[row.key] && /^<[^>]+>$/.test(fill(row.value, tmplValues).trim()));
@@ -524,7 +522,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           </Section>)}
 
           {/* Prereqs */}
-          {show("prereqs") && guide.alternatives.length > 0 && (
+          {show("prereqs") && alts.length > 0 && (
             ownApp ? (
               <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted -mb-4">
                 <span className="text-ok">✓</span> Setting up your own OAuth app.
@@ -543,7 +541,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
               </Section>
             )
           )}
-          {show("prereqs") && (ownApp || guide.alternatives.length === 0) && (<Section id="prereqs" kicker="Before you start" title="What you need for your setup">
+          {show("prereqs") && (ownApp || alts.length === 0) && (<Section id="prereqs" kicker="Before you start" title="What you need for your setup">
             <p className="text-[13px] text-muted mb-3">
               Worked out from who will connect ({audience || "not chosen yet"}){chosen.length ? ` and the ${chosen.length} permission${chosen.length === 1 ? "" : "s"} selected` : ""}. Things the guide creates with you, like the app itself, aren&apos;t listed.
             </p>
@@ -658,7 +656,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             <p className="text-[12px] text-muted mt-2">Not listed? Describe it to Composio Agent.</p>
           </Section>)}
 
-          {show("alternatives") && guide.alternatives.length > 0 && (
+          {show("alternatives") && alts.length > 0 && (
             <Section id="alternatives" kicker="Alternatives" title="Faster paths, with trade-offs">
               {altList()}
             </Section>
