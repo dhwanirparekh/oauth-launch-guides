@@ -229,6 +229,8 @@ export interface Capability {
   sensitivity: "basic" | "sensitive" | "restricted";
   approvalImpact: string;
   evidence?: string[];
+  /** Composio tools this capability unlocks (slugs without the app prefix). */
+  tools?: string[];
 }
 
 export interface RejectionRisk {

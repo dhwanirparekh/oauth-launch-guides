@@ -54,7 +54,7 @@ export const slack: Guide = {
     { id: "history", action: "Read message history in channels", scopes: ["channels:history", "groups:history"], sensitivity: "sensitive", approvalImpact: "Non-Marketplace commercial apps: 1 req/min on conversations.history/replies. Marketplace review expects a clear use case.", evidence: ["s-rate", "s-guidelines"] },
     { id: "dms", action: "Read or send DMs", scopes: ["im:history", "im:write"], sensitivity: "sensitive", approvalImpact: "Same rate limit and scrutiny as history." },
     { id: "users", action: "Look up users and emails", scopes: ["users:read", "users:read.email"], sensitivity: "basic", approvalImpact: "Justify email access in review." },
-    { id: "files", action: "Upload files", scopes: ["files:write"], sensitivity: "basic", approvalImpact: "None." },
+    { id: "files", action: "Upload, download and share files", scopes: ["files:read", "files:write"], sensitivity: "basic", approvalImpact: "None." },
     { id: "search", action: "Search messages as the user", scopes: ["search:read (user token)"], sensitivity: "sensitive", approvalImpact: "User-token scopes are returned in review if used unnecessarily.", evidence: ["s-guidelines"] },
   ],
   scopesNote: "Bot scopes act as your app; user scopes act as the person who installed it. Prefer bot scopes unless you truly need to act as the user.",

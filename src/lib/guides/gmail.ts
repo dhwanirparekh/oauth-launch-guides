@@ -69,7 +69,7 @@ export const gmail: Guide = {
     { id: "labels", action: "Create and manage labels only", scopes: ["https://www.googleapis.com/auth/gmail.labels"], sensitivity: "basic", approvalImpact: "Non-sensitive. Brand verification only if you want your name and logo shown.", evidence: ["g-scopes"] },
     { id: "settings", action: "Manage filters, forwarding or vacation settings", scopes: ["https://www.googleapis.com/auth/gmail.settings.basic"], sensitivity: "restricted", approvalImpact: "Restricted scope verification + assessment.", evidence: ["g-scopes"] },
   ],
-  scopesNote: "Full mailbox access (https://mail.google.com/) isn't listed on purpose: Google rejects it unless your app needs IMAP/SMTP or permanent delete.",
+  scopesNote: "Avoid full mailbox access (https://mail.google.com/) unless you truly need permanent delete or IMAP/SMTP: Google rejects it otherwise.",
   terminology: [
     { concept: "app_registration", providerTerm: "Google Cloud project + OAuth client", note: "One project can hold several clients." },
     { concept: "credentials", providerTerm: "Client ID / Client secret (Clients page)" },

@@ -177,6 +177,14 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const pct = required.length ? Math.round((required.filter((s) => done.includes(s.id)).length / required.length) * 100) : 0;
 
   const chosen = guide.capabilities.filter((c) => selected.includes(c.id));
+  // Filter for the (long) scope list: matches the action, a scope name or a Composio tool.
+  const [scopeQuery, setScopeQuery] = useState("");
+  const matchesQuery = (c: Capability) => {
+    const q = scopeQuery.trim().toLowerCase();
+    if (!q) return true;
+    return [c.action, ...c.scopes, ...(c.tools ?? []).map((t) => t.replace(/_/g, " "))].some((x) => x.toLowerCase().includes(q));
+  };
+  const toolCount = guide.capabilities.reduce((n, c) => n + (c.tools?.length ?? 0), 0);
   const scopes = Array.from(new Set(chosen.flatMap((c) => c.scopes)));
   // Values the agent produced on earlier steps (e.g. the project id), reused by later steps.
   // v2: values saved before the agent run was real (simulated project ids) are dropped.
@@ -264,8 +272,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
 
   const r = guide.readiness;
   const help = ([
-    ["readiness", "Timeline and costs"],
-    ["scopes", "Scope mapper"],
     ["prereqs", "Prerequisites"],
     ["terms", "Terminology"],
     ["approvals", "Reviews and approvals"],
@@ -575,6 +581,14 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             <SensBadge s={c.sensitivity} />
           </div>
           <div className="text-[12px] text-muted mt-0.5">{c.approvalImpact}<EvRefs ids={c.evidence} guide={guide} /></div>
+          {c.tools && c.tools.length > 0 && (
+            <details className="mt-1 text-[12px]" onClick={(e) => e.stopPropagation()}>
+              <summary className="cursor-pointer text-faint hover:text-fg" onClick={(e) => e.stopPropagation()}>{c.tools.length} Composio tool{c.tools.length === 1 ? "" : "s"}</summary>
+              <div className="flex flex-wrap gap-1 mt-1.5">
+                {c.tools.map((t) => <span key={t} className="chip bg-raised text-muted">{t}</span>)}
+              </div>
+            </details>
+          )}
         </div>
         <div className="hidden sm:flex flex-col items-end gap-1 max-w-[45%]">
           {c.scopes.map((sc) => <span key={sc} className="chip bg-raised text-muted truncate max-w-full">{sc.replace(/^https:\/\/www\.googleapis\.com\/auth\//, "")}</span>)}
@@ -588,7 +602,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     const levels = (["basic", "sensitive", "restricted"] as const).filter((l) => guide.capabilities.some((c) => c.sensitivity === l));
     if (levels.length < 2) return null;
     const meaning = (l: (typeof levels)[number]) =>
-      guide.capabilities.filter((c) => c.sensitivity === l).map((c) => c.approvalImpact).sort((x, y) => x.length - y.length)[0];
+      guide.capabilities.find((c) => c.sensitivity === l)?.approvalImpact;
     return (
       <div className={`grid gap-2 ${levels.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
         {levels.map((l) => {
@@ -634,8 +648,13 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
                 <button className="link text-[12px]" onClick={() => copy("scopes")}>{copied === "scopes" ? "Copied" : "Copy scope list"}</button>
               )}
             </div>
+            <div className="relative mb-3">
+              <input className="input !pl-8" placeholder={toolCount ? `Search ${guide.capabilities.length} permissions and ${toolCount} Composio tools` : "Search permissions and scopes"}
+                value={scopeQuery} onChange={(e) => setScopeQuery(e.target.value)} />
+              <svg className="absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            </div>
             {chosen.length ? (
-              <div className="card divide-y divide-line">{chosen.map((c) => capRow(c, true))}</div>
+              <div className="card divide-y divide-line">{chosen.filter(matchesQuery).map((c) => capRow(c, true))}</div>
             ) : (
               <div className="card p-3 text-[13px] text-muted">Nothing selected yet. Tick what your agent needs below.</div>
             )}
@@ -643,11 +662,13 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
               <div className="mt-4">
                 <div className="label mb-1.5">Not needed ({guide.capabilities.length - chosen.length}) · tick any you want to add</div>
                 <div className="card divide-y divide-line">
-                  {guide.capabilities.filter((c) => !selected.includes(c.id)).map((c) => capRow(c, false))}
+                  {guide.capabilities.filter((c) => !selected.includes(c.id) && matchesQuery(c)).map((c) => capRow(c, false))}
+                  {!guide.capabilities.some((c) => !selected.includes(c.id) && matchesQuery(c)) && <div className="p-3 text-[13px] text-muted">No matches for “{scopeQuery}”.</div>}
                 </div>
               </div>
             )}
             {guide.scopesNote && <p className="text-[12px] text-muted mt-2">{guide.scopesNote}</p>}
+            {toolCount > 0 && <p className="text-[12px] text-faint mt-1">Composio tool lists are from Composio&apos;s toolkit docs; which scope each tool needs is our match to the provider&apos;s API docs.</p>}
       </>
     );
   }
@@ -776,7 +797,12 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
       <div className="flex flex-col gap-4">
         <div className="label">At a glance</div>
         <div className="card p-4 flex flex-col gap-3 text-[13px]">
-          <div className="flex items-center justify-between"><span className="label">Difficulty</span><DifficultyMeter value={ag?.difficulty ?? r.difficulty} /></div>
+          <div className="flex items-center justify-between">
+            <span className="flex items-baseline gap-2"><span className="label">Difficulty</span>
+              <button className="text-[11.5px] text-faint hover:text-fg underline decoration-dotted underline-offset-2" onClick={() => jump("readiness")}>Why?</button>
+            </span>
+            <DifficultyMeter value={ag?.difficulty ?? r.difficulty} />
+          </div>
           <div className="font-medium -mt-1">{ag?.difficultyLabel ?? r.difficultyLabel}</div>
           <GlanceList title="Your effort" lines={ag?.effortLines ?? r.time.effortLines} fallback={r.time.activeEffort} />
           <GlanceList title={`Waiting on ${guide.provider}`} lines={ag?.waitLines ?? r.time.waitLines} fallback={r.time.externalWait} />
