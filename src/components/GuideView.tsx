@@ -710,7 +710,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           facts: Object.fromEntries(Object.entries(vars).map(([k, v]) => [VAR_LABEL[k] ?? k, v])),
         }}
         request={chatRequest} onShowStep={showStep} onApplyScopes={applyScopes}
-        formAsk={chatAsk} openSignal={chatOpenSignal} onAnswer={(k, v) => saveVars({ [k]: v })}
+        formAsk={chatAsk} needsInput={!!nextMissing} openSignal={chatOpenSignal} onAnswer={(k, v) => saveVars({ [k]: v })}
         onRun={(st) => { if (!automationFor(st)) return false; askAgent(st, "do"); return true; }} />
     </div>
   );
@@ -979,8 +979,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   }
 }
 
-function FloatingChat({ guide, done, onDone, context, request, onShowStep, onApplyScopes, onRun, formAsk, openSignal, onAnswer }: {
-  formAsk?: AgentAsk; openSignal?: number; onAnswer: (key: string, value: string) => void;
+function FloatingChat({ guide, done, onDone, context, request, onShowStep, onApplyScopes, onRun, formAsk, needsInput, openSignal, onAnswer }: {
+  formAsk?: AgentAsk; needsInput?: boolean; openSignal?: number; onAnswer: (key: string, value: string) => void;
   guide: Guide; done: string[]; onDone: (id: string) => void; context: AssistContext;
   request?: { n: number; step: Step; kind: "do" | "ask" | "stuck" };
   onShowStep: (s: Step) => void; onApplyScopes: (scopes: string[]) => void;
@@ -996,6 +996,13 @@ function FloatingChat({ guide, done, onDone, context, request, onShowStep, onApp
   const [askTitle, setAskTitle] = useState<string | null>(null);
   useEffect(() => { if (formAsk) setOpen(true); }, [formAsk]);
   useEffect(() => { if (openSignal) setOpen(true); }, [openSignal]);
+  // After a fill-in answer, minimize once nothing else is needed from the user (a beat after "Added ✓").
+  const needsRef = useRef(needsInput);
+  useEffect(() => { needsRef.current = needsInput; }, [needsInput]);
+  const answer = (key: string, value: string) => {
+    onAnswer(key, value);
+    setTimeout(() => { if (!needsRef.current) setOpen(false); }, 1200);
+  };
   const unseen = status && status.n !== seen && !open ? status : null;
   useEffect(() => {
     if (unseen?.kind !== "done") return;
@@ -1030,7 +1037,7 @@ function FloatingChat({ guide, done, onDone, context, request, onShowStep, onApp
       {/* Keep the chat mounted so the conversation survives minimizing. */}
       <div className={`${open ? "flex" : "hidden"} fixed z-30 inset-0 sm:inset-auto sm:bottom-20 sm:right-5 sm:w-[400px] sm:h-[600px] sm:max-h-[calc(100vh-110px)] bg-panel sm:rounded-xl border border-line-strong shadow-2xl flex-col overflow-hidden`}>
         <button className="absolute top-2.5 right-3 text-muted hover:text-fg text-[18px] leading-none" onClick={() => setOpen(false)} aria-label="Minimize">–</button>
-        <AgentChat guide={guide} done={done} autoSend={autoSend} ask={formAsk} onAnswer={onAnswer} context={context} onDone={onDone} onApplyScopes={onApplyScopes} onStatus={onStatus} placeholder={askTitle ? `Ask about "${askTitle}"…` : undefined} />
+        <AgentChat guide={guide} done={done} autoSend={autoSend} ask={formAsk} onAnswer={answer} context={context} onDone={onDone} onApplyScopes={onApplyScopes} onStatus={onStatus} placeholder={askTitle ? `Ask about "${askTitle}"…` : undefined} />
       </div>
 
       {unseen?.kind === "waiting" && (
