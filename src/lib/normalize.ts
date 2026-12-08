@@ -1,6 +1,12 @@
 import type { Guide } from "./types";
 import { CONCEPTS } from "./types";
 
+/** Agent evidence labels. Older guides used "unknown", which is now "unverified". */
+function evidenceKind(v: unknown): "documented" | "reported" | "inferred" | "unverified" {
+  if (v === "unknown") return "unverified";
+  return v === "documented" || v === "reported" || v === "inferred" || v === "unverified" ? v : "inferred";
+}
+
 type AnyObj = Record<string, unknown>;
 const arr = <T = AnyObj>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 const str = (v: unknown, d = ""): string => (typeof v === "string" ? v : d);
@@ -55,7 +61,7 @@ export function normalizeGuide(input: unknown, query: string): { ok: true; guide
     title: str(e.title, str(e.url)),
     retrieved: now.slice(0, 10),
     claim: str(e.claim),
-    kind: oneOf(e.kind, ["documented", "inferred", "unknown"] as const, "inferred"),
+    kind: evidenceKind(e.kind),
   })).filter((e) => /^https?:\/\//.test(e.url));
   const evIds = new Set(evidence.map((e) => e.id));
   const refs = (v: unknown) => arr<string>(v).filter((x) => typeof x === "string" && evIds.has(x));
@@ -141,7 +147,7 @@ export function normalizeGuide(input: unknown, query: string): { ok: true; guide
     })),
     rejectionRisks: arr(g.rejectionRisks).map((x) => ({
       reason: str(x.reason), prevention: str(x.prevention), appliesTo: str(x.appliesTo) || undefined,
-      kind: oneOf(x.kind, ["documented", "inferred", "unknown"] as const, "inferred"), evidence: refs(x.evidence),
+      kind: evidenceKind(x.kind), evidence: refs(x.evidence),
     })),
     troubleshooting: arr(g.troubleshooting).map((x) => ({
       stage: oneOf(x.stage, stages, "authorize"), symptom: str(x.symptom), likelyCause: str(x.likelyCause),

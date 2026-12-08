@@ -608,7 +608,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           {show("rejections") && guide.rejectionRisks.length > 0 && (
             <Section id="rejections" kicker="Proactive" title="Why reviews get rejected, and how to avoid it">
               <p className="text-[12px] text-muted mb-3">
-                Drawn from the provider's published review guidance and developer forums. Individual rejection histories aren't public, so forum-based items are marked inferred.
+                Drawn from the provider's published review guidance and developer forums. Individual rejection histories aren't public, so forum-based items are marked reported or inferred.
               </p>
               <div className="card divide-y divide-line">
                 {guide.rejectionRisks.map((x) => (

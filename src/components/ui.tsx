@@ -51,14 +51,24 @@ export function ReqBadge({ req }: { req: Requirement }) {
   return <span className={`chip ${cls}`}>{req}</span>;
 }
 
-export function KindBadge({ kind }: { kind: EvidenceKind }) {
+const KIND_TIP: Record<EvidenceKind, string> = {
+  firsthand: "Observed by a person trying it in the console",
+  documented: "Stated in official documentation",
+  reported: "Reported by third parties, such as forums or tutorials",
+  inferred: "A reasonable reading, not directly confirmed",
+  unverified: "Not enough evidence to confirm",
+};
+
+export function KindBadge({ kind }: { kind: EvidenceKind | "unknown" }) {
+  const k: EvidenceKind = kind === "unknown" ? "unverified" : kind; // older saved guides
   const cls = {
     firsthand: "bg-ok-bg text-ok",
     documented: "bg-info-bg text-info",
+    reported: "bg-warn-bg text-warn",
     inferred: "bg-warn-bg text-warn",
-    unknown: "bg-raised text-muted",
-  }[kind];
-  return <span className={`chip ${cls}`}>{kind}</span>;
+    unverified: "bg-raised text-muted",
+  }[k] ?? "bg-raised text-muted";
+  return <span className={`chip ${cls}`} title={KIND_TIP[k]}>{k}</span>;
 }
 
 export function SensBadge({ s }: { s: "basic" | "sensitive" | "restricted" }) {

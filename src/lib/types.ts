@@ -1,6 +1,7 @@
 // Structured guide schema (PRD §04). Shared by seeded guides and agent-generated guides.
 
-export type EvidenceKind = "firsthand" | "documented" | "inferred" | "unknown";
+/** firsthand: a person on our team tried it in the console (library guides only; the agent never sets it). */
+export type EvidenceKind = "firsthand" | "documented" | "reported" | "inferred" | "unverified";
 export type Owner = "agent" | "developer" | "agent+developer";
 export type Requirement = "required" | "conditional" | "optional";
 export type Difficulty = 1 | 2 | 3 | 4 | 5;

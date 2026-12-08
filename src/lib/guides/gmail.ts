@@ -104,7 +104,7 @@ export const gmail: Guide = {
     { reason: "Privacy policy link missing or different from the consent screen's", prevention: "Use the exact same URL in both places and link it from the homepage.", kind: "documented", evidence: ["g-homepage"] },
     { reason: "Requesting broader scopes than the feature needs", prevention: "Justify why a narrower scope won't work, for example readonly instead of mail.google.com.", kind: "documented", evidence: ["g-restricted"] },
     { reason: "Demo video doesn't show every scope in use or the OAuth client ID", prevention: "Show the full grant flow and one clear use of each scope, in English, with the URL bar visible.", kind: "inferred" },
-    { reason: "Not responding to Trust & Safety emails", prevention: "Make sure the developer contact inbox is monitored; forum reports show stalled reviews when emails are missed.", kind: "inferred", evidence: ["g-forum"] },
+    { reason: "Not responding to Trust & Safety emails", prevention: "Make sure the developer contact inbox is monitored; forum reports show stalled reviews when emails are missed.", kind: "reported", evidence: ["g-forum"] },
   ],
   troubleshooting: [
     { stage: "authorize", symptom: "Error 403: access_denied, 'app has not completed the Google verification process'", likelyCause: "Signed-in account isn't listed as a test user while in Testing.", causeConfidence: "likely", recovery: "Add the account under Audience → Test users and retry." },

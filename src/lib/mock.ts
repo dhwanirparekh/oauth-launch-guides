@@ -25,7 +25,7 @@ export async function* mockInvestigation(input: InvestigateInput): AsyncGenerato
       approvals: [], rejectionRisks: [], troubleshooting: [],
       handoff: { agent: ["Research"], developer: ["Sign in"] },
       openQuestions: ["Everything: this is a mock."],
-      evidence: [{ id: "e1", url: "https://example.com/docs/oauth", publisher: "Mock", title: "Mock source", claim: "None", kind: "unknown" }],
+      evidence: [{ id: "e1", url: "https://example.com/docs/oauth", publisher: "Mock", title: "Mock source", claim: "None", kind: "unverified" }],
     },
     input.query,
   );
