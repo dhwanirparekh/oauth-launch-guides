@@ -50,27 +50,24 @@ export interface Step {
 }
 
 /**
- * An agent-run step. Text fields are templates: {key} is filled from the guide's saved values
- * (e.g. projectId, appName) and context (scopeCount, scopesJson); {key|fallback} shows fallback when unknown.
+ * An agent-prepared step: Composio Agent fills in the values and builds the exact commands or link,
+ * and the user runs them where they're already signed in (e.g. Google Cloud Shell, Slack's create-app page).
+ * No OAuth client of ours is involved. Text fields are templates: {key} comes from saved values and context.
  */
 export interface Automation {
-  /** Button text for the one-time sign-in, e.g. "Sign in with Google". */
-  signIn: string;
-  /** Values the run needs, pre-filled with a sensible default the user can change. */
+  /** Values the commands need, pre-filled with a sensible default the user can change. */
   fields?: { key: string; label: string; default: string; hint?: string }[];
-  /** A question with a default answer, e.g. personal account vs company organization. */
-  choice?: { key: string; label: string; options: string[] };
-  /** Progress lines shown while it runs. */
-  actions: string[];
-  /** The result line, e.g. "Project ID: {projectId}". */
+  /** Where the user runs it, already signed in. */
+  open: { label: string; url: string };
+  /** Short numbered instructions for the run. */
+  howTo: string[];
+  /** Confirmed result line after the user says it worked, e.g. "Project {projectId} is ready". */
   result: string;
   /** Saved values that later steps reuse. */
   produces?: string[];
-  /** The account the sign-in picks (saved and shown under Your setup), e.g. a Google account or Slack workspace. */
-  account?: { key: string; label: string; placeholder: string };
-  /** Where to find the result in the provider's console. */
-  link?: { label: string; url: string };
-  /** Copy-ready files for running it yourself, e.g. a manifest. */
+  /** Other steps the same run completes (e.g. enabling the API along with creating the project). */
+  alsoCompletes?: string[];
+  /** Copy-ready files, e.g. a manifest. */
   files?: { name: string; content: string }[];
 }
 

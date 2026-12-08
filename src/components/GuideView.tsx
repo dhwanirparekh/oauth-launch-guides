@@ -126,6 +126,11 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   };
 
   const markDone = (id: string) => { if (!done.includes(id)) toggleDone(id); };
+  const markDoneMany = (ids: string[]) => {
+    const next = Array.from(new Set([...done, ...ids]));
+    setDone(next);
+    localStorage.setItem(progressKey, JSON.stringify(next));
+  };
   // The step that embeds the scope mapper: where scopes are added in the provider's console.
   const scopeStep = allSteps.find((st) => st.id === scopeStepId)!;
   // Hide steps that don't apply to this audience (e.g. production review when only your team connects).
@@ -193,7 +198,9 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   // Steps the agent can run itself: their own automation, or a generic one built from their commands.
   const automationFor = (st: Step): Automation | undefined =>
     st.automation ?? (st.agentCommands?.length && st.owner !== "developer"
-      ? { signIn: `Sign in to ${guide.provider}`, actions: st.agentCommands.map((c) => `Running ${c.split(" ").slice(0, 3).join(" ")}`), result: `${st.title}: done` }
+      ? { open: { label: st.url ? (st.actionLabel ?? "Open console") : `Open ${guide.provider}`, url: st.url ?? guide.website ?? "#" },
+          howTo: ["Copy the commands.", "Run them where you're signed in to " + guide.provider + ".", "Come back and confirm below."],
+          result: `${st.title}: done` }
       : undefined);
   const VAR_LABEL: Record<string, string> = { projectId: "Project ID", appName: "App name", googleAccount: "Google account", slackWorkspace: "Slack workspace" };
   const worst = chosen.some((c) => c.sensitivity === "restricted") ? "restricted" : chosen.some((c) => c.sensitivity === "sensitive") ? "sensitive" : chosen.length ? "basic" : null;
@@ -654,20 +661,20 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         <div className="flex flex-wrap items-center gap-2">
           {agentDoable && s.agentCan ? (
             <span className="text-[12.5px] text-muted flex-1 min-w-[200px] max-w-[560px]">
-              <span className="text-fg">Composio Agent can do this.</span> {s.agentCan}{s.agentNeeds && <> <span className="text-faint">Needs:</span> {s.agentNeeds}</>}
+              <span className="text-fg">Composio Agent can prepare this.</span> {s.agentCan}{s.agentNeeds && <> <span className="text-faint">Needs:</span> {s.agentNeeds}</>}
             </span>
           ) : s.manualReason ? (
             <span className="text-[12.5px] text-muted flex-1 min-w-[200px] max-w-[560px]"><span className="text-fg">Manual step.</span> {s.manualReason}</span>
           ) : null}
           {agentDoable ? (
-            <button className="btn btn-primary ml-auto" onClick={() => askAgent(s, "do")}>{automationFor(s) && isDone ? "✦ Run again" : "✦ Let Composio Agent do it"}</button>
+            <button className="btn btn-primary ml-auto" onClick={() => askAgent(s, "do")}>{automationFor(s) ? (isDone ? "✦ Show what Composio Agent prepared" : "✦ Let Composio Agent prepare it") : "✦ Let Composio Agent do it"}</button>
           ) : (
             <button className="link text-[13px] ml-auto" onClick={() => askAgent(s, "ask")}>✦ Ask Composio Agent about this step</button>
           )}
         </div>
         {runStepId === s.id && automationFor(s) && (
           <AgentRun key={s.id} step={s} automation={automationFor(s)!} values={tmplValues} isDone={false}
-            onSave={saveVars} onDone={() => markDone(s.id)} onClose={() => setRunStepId(null)} />
+            onSave={saveVars} onDone={(also) => { markDoneMany([s.id, ...also]); }} onClose={() => setRunStepId(null)} />
         )}
       </section>
     );
