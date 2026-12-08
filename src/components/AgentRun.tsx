@@ -8,12 +8,15 @@ import { fill } from "@/lib/template";
  * The user runs it where they're already signed in (the provider's console, Slack's create-app page), so no OAuth
  * client of ours is needed. Then they confirm, and later steps reuse the result.
  */
-export function AgentRun({ step, automation, values, isDone, onSave, onDone, onClose }: {
+export function AgentRun({ step, automation, values, isDone, onSave, onDone }: {
   step: Step; automation: Automation; values: Record<string, string>; isDone: boolean;
-  onSave: (vals: Record<string, string>) => void; onDone: (alsoCompletes: string[]) => void; onClose: () => void;
+  onSave: (vals: Record<string, string>) => void; onDone: (alsoCompletes: string[]) => void;
 }) {
-  const [form, setForm] = useState<Record<string, string>>(() =>
-    Object.fromEntries((automation.fields ?? []).map((f) => [f.key, values[f.key] || fill(f.default, values)])));
+  // Only the user's edits live in state, so defaults follow values that load later (e.g. the saved app name).
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const form: Record<string, string> = Object.fromEntries((automation.fields ?? []).map((f) =>
+    [f.key, edits[f.key] ?? (values[f.key] || fill(f.default, values))]));
+  const setForm = (next: Record<string, string>) => setEdits({ ...edits, ...next });
   const [editing, setEditing] = useState<string | null>(null);
   const [opened, setOpened] = useState(false);
   const [confirmed, setConfirmed] = useState(isDone);
@@ -42,10 +45,7 @@ export function AgentRun({ step, automation, values, isDone, onSave, onDone, onC
 
   return (
     <div className="card p-4 flex flex-col gap-3 text-[13px] border-accent/40">
-      <div className="flex items-center justify-between">
-        <div className="font-medium">✦ Composio Agent prepared this</div>
-        <button className="text-muted hover:text-fg text-[16px] leading-none" onClick={onClose} aria-label="Close">×</button>
-      </div>
+      <div className="font-medium">✦ Composio Agent prepared this</div>
 
       {(automation.fields ?? []).length > 0 && (
         <div className="flex flex-col gap-1.5">
@@ -70,7 +70,7 @@ export function AgentRun({ step, automation, values, isDone, onSave, onDone, onC
         </div>
       )}
 
-      {commands.length > 0 && !automation.commandsAlt && (
+      {commands.length > 0 && (
         <div>
           <div className="flex items-center justify-between mb-1">
             <span className="text-muted">Commands</span>
@@ -90,7 +90,7 @@ export function AgentRun({ step, automation, values, isDone, onSave, onDone, onC
       </ol>
 
       <div className="flex flex-wrap items-center gap-2">
-        {commands.length > 0 && !automation.commandsAlt && (
+        {commands.length > 0 && (
           <button className="btn btn-ghost" onClick={() => copy("cmd", commands.join("\n"))}>{copied === "cmd" ? "✓ Copied" : "Copy commands"}</button>
         )}
         <a className="btn btn-primary" href={t(automation.open.url)} target="_blank" rel="noreferrer" onClick={() => setOpened(true)}>
@@ -114,17 +114,6 @@ export function AgentRun({ step, automation, values, isDone, onSave, onDone, onC
         </div>
       )}
 
-      {automation.commandsAlt && commands.length > 0 && (
-        <details className="text-[12.5px]">
-          <summary className="cursor-pointer text-muted hover:text-fg">Prefer a terminal? Run it in Cloud Shell instead</summary>
-          <div className="flex items-center justify-between mt-2 mb-1">
-            <span className="text-muted">Commands</span>
-            <button className="link text-[12px]" onClick={() => copy("cmd", commands.join("\n"))}>{copied === "cmd" ? "Copied" : "Copy"}</button>
-          </div>
-          <pre className="bg-raised rounded-md p-2 text-[11.5px] overflow-x-auto">{commands.join("\n")}</pre>
-          <a className="link text-[12px] inline-block mt-1.5" href={automation.commandsAlt.url} target="_blank" rel="noreferrer" onClick={() => setOpened(true)}>{automation.commandsAlt.label} ↗</a>
-        </details>
-      )}
 
       {(automation.files ?? []).map((f) => {
         const body = t(f.content);

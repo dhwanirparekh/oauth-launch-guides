@@ -213,7 +213,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     scopeCount: String(scopes.length),
     scopesJson: JSON.stringify(scopes),
   };
-  const [runStepId, setRunStepId] = useState<string | null>(null);
   // Steps the agent can run itself: their own automation, or a generic one built from their commands.
   const automationFor = (st: Step): Automation | undefined =>
     st.automation ?? (st.agentCommands?.length && st.owner !== "developer"
@@ -272,7 +271,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     scroller.current?.scrollTo({ top: 0 });
   };
   const askAgent = (step: Step, kind: "do" | "ask" | "stuck") => {
-    if (kind === "do" && automationFor(step)) { jump(`step:${step.id}`); setRunStepId(step.id); return; }
+    if (kind === "do" && automationFor(step)) { jump(`step:${step.id}`); return; }
     setChatRequest((p) => ({ n: (p?.n ?? 0) + 1, step, kind }));
   };
 
@@ -656,7 +655,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           </div>
         </div>
         <p className="text-[14px] leading-relaxed">{fill(s.detail, tmplValues)}<EvRefs ids={s.evidence} guide={guide} /></p>
-        {s.substeps && s.substeps.length > 0 && (
+        {/* Steps with a prepared card show its filled-in instructions instead of the generic sub-steps. */}
+        {!automationFor(s) && s.substeps && s.substeps.length > 0 && (
           <ol className="flex flex-col gap-2 text-[14px]">
             {s.substeps.map((x, i) => (
               <li key={i} className="flex gap-3">
@@ -676,24 +676,24 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         {/* On wide screens these live in the right panel under "This step". */}
         <div className="xl:hidden">{stepTips(s)}</div>
         {isScope && <div className="mt-1">{scopeMapper()}</div>}
+        {automationFor(s) && (
+          <AgentRun key={`${s.id}-${isDone}`} step={s} automation={automationFor(s)!} values={tmplValues} isDone={isDone}
+            onSave={saveVars} onDone={(also) => { markDoneMany([s.id, ...also]); }} />
+        )}
         <div className="flex flex-wrap items-center gap-2">
-          {agentDoable && s.agentCan ? (
+          {automationFor(s) ? null : agentDoable && s.agentCan ? (
             <span className="text-[12.5px] text-muted flex-1 min-w-[200px] max-w-[560px]">
               <span className="text-fg">Composio Agent can prepare this.</span> {s.agentCan}{s.agentNeeds && <> <span className="text-faint">Needs:</span> {s.agentNeeds}</>}
             </span>
           ) : s.manualReason ? (
             <span className="text-[12.5px] text-muted flex-1 min-w-[200px] max-w-[560px]"><span className="text-fg">Manual step.</span> {s.manualReason}</span>
           ) : null}
-          {agentDoable ? (
-            <button className="btn btn-primary ml-auto" onClick={() => askAgent(s, "do")}>{automationFor(s) ? (isDone ? "✦ Show what Composio Agent prepared" : "✦ Let Composio Agent prepare it") : "✦ Let Composio Agent do it"}</button>
+          {agentDoable && !automationFor(s) ? (
+            <button className="btn btn-primary ml-auto" onClick={() => askAgent(s, "do")}>✦ Let Composio Agent do it</button>
           ) : (
             <button className="link text-[13px] ml-auto" onClick={() => askAgent(s, "ask")}>✦ Ask Composio Agent about this step</button>
           )}
         </div>
-        {runStepId === s.id && automationFor(s) && (
-          <AgentRun key={s.id} step={s} automation={automationFor(s)!} values={tmplValues} isDone={false}
-            onSave={saveVars} onDone={(also) => { markDoneMany([s.id, ...also]); }} onClose={() => setRunStepId(null)} />
-        )}
       </section>
     );
   }

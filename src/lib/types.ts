@@ -65,8 +65,6 @@ export interface Automation {
   result: string;
   /** Saved values that later steps reuse. */
   produces?: string[];
-  /** Show the commands as an optional terminal route (Cloud Shell) instead of the main path. */
-  commandsAlt?: { label: string; url: string };
   /** Other steps the same run completes (e.g. enabling the API along with creating the project). */
   alsoCompletes?: string[];
   /** Copy-ready files, e.g. a manifest. */

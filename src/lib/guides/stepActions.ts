@@ -13,7 +13,6 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       owner: "agent+developer",
       agentCan: "Composio Agent picks the project name and ID from your app's name and opens Google's New Project page. You paste them and click Create, signed in as you, so no extra sign-in or OAuth client is needed.",
       agentNeeds: "Being signed in to Google Cloud console in this browser.",
-      agentCommands: ["gcloud projects create {projectId} --name=\"{projectName}\"", "gcloud config set project {projectId}"],
       automation: {
         fields: [
           { key: "projectName", label: "Project name", default: "{suggestedAppName}" },
@@ -23,7 +22,6 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
         howTo: ["Open the New Project page.", "Paste {projectName} as the Project name.", "Under the name, click Edit next to the project ID and paste {projectId}. If Google says it's taken, change it here first.", "Click Create, then confirm below."],
         result: "Project {projectId} is ready",
         produces: ["projectId", "projectName"],
-        commandsAlt: { label: "Open Cloud Shell", url: "https://shell.cloud.google.com/?show=terminal" },
       },
     },
     g3: {
@@ -33,13 +31,11 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       owner: "agent+developer",
       agentCan: "Composio Agent opens Google's enable-API page already pointed at your project and the Gmail API. You just confirm and click Enable.",
       agentNeeds: "Being signed in to Google Cloud console in this browser.",
-      agentCommands: ["gcloud services enable gmail.googleapis.com --project={projectId}"],
       automation: {
         fields: [{ key: "projectId", label: "Project ID", default: "{suggestedProjectId}" }],
         open: { label: "Enable the Gmail API", url: "https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com&project={projectId}" },
         howTo: ["Open the link. It shows the Gmail API for {projectId}.", "Click Next if asked, then Enable.", "When it says the API is enabled, confirm below."],
         result: "Gmail API enabled in {projectId}",
-        commandsAlt: { label: "Open Cloud Shell", url: "https://shell.cloud.google.com/?show=terminal" },
       },
     },
     g4: {
