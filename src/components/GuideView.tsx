@@ -102,7 +102,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const { steps: allSteps, scopeStepId } = useMemo(() => withScopeStep(guide), [guide]);
   const [focus, setFocus] = useState(`step:${allSteps[0].id}`);
   const [lastFlow, setLastFlow] = useState(`step:${allSteps[0].id}`);
-  const [showAllSteps, setShowAllSteps] = useState(false);
   const [chatRequest, setChatRequest] = useState<{ n: number; step: Step; kind: "do" | "ask" | "stuck" } | undefined>();
   const [audience, setAudience] = useState("");
   useEffect(() => setAudience(new URLSearchParams(window.location.search).get("audience") || localStorage.getItem("olg.audience") || ""), []);
@@ -133,7 +132,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const internal = isInternalAudience(audience);
   // Only show steps they actually have to do: optional steps, and production-only steps for internal apps, are hidden.
   const hiddenSteps = allSteps.filter((st) => st.requirement === "optional" || (internal && st.requirement !== "required" && !!st.condition && EXTERNAL_ONLY.test(st.condition)));
-  const steps = showAllSteps ? allSteps : allSteps.filter((st) => !hiddenSteps.includes(st));
+  // Steps that don't apply to this audience stay hidden; change "Who will connect" to see them.
+  const steps = allSteps.filter((st) => !hiddenSteps.includes(st));
   // Remember this guide in "My guides" when it's opened, and bump it whenever progress changes.
   useEffect(() => {
     recordOpened({
@@ -272,11 +272,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             })}
           </div>
         </div>
-        {hiddenSteps.length > 0 && (
-          <button className="text-left text-[12px] text-faint hover:text-muted px-2.5 -mt-3" onClick={() => setShowAllSteps((v) => !v)}>
-            {showAllSteps ? "Hide steps you don't need" : `${hiddenSteps.length} step${hiddenSteps.length > 1 ? "s" : ""} you don't need ${hiddenSteps.length > 1 ? "are" : "is"} hidden. Show`}
-          </button>
-        )}
         <div>
           <div className="label px-2.5 mb-1.5">Need more help?</div>
           <div className="flex flex-col">
