@@ -336,9 +336,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     ["terms", "Terminology"],
     ["approvals", "Reviews and approvals"],
     ["rejections", "Avoid rejection"],
-    ["alternatives", "Alternatives"],
     ["evidence", "Sources"],
-  ] as const).filter(([id]) => (id === "rejections" ? guide.rejectionRisks.length > 0 : id === "alternatives" ? alts.length > 0 : true));
+  ] as const).filter(([id]) => (id === "rejections" ? guide.rejectionRisks.length > 0 : true));
   // The numbered flow: an overview, then each setup step on its own page.
   const flow = steps.map((st) => `step:${st.id}`);
   const fi = flow.indexOf(focus);
@@ -637,12 +636,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             </div>
             <p className="text-[12px] text-muted mt-2">Not listed? Describe it to Composio Agent.</p>
           </Section>)}
-
-          {show("alternatives") && alts.length > 0 && (
-            <Section id="alternatives" kicker="Alternatives" title="Faster paths, with trade-offs">
-              {altList()}
-            </Section>
-          )}
 
           {/* Handoff */}
           {/* Evidence */}
