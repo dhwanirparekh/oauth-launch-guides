@@ -85,7 +85,8 @@ export function AgentChat({ guide, done, autoSend, ask, onAnswer, context, onDon
     setPending(ask);
     setMsgs((cur) => [...cur, { role: "assistant", content: ask.question }]);
   }, [ask]);
-  const yesNo = (v: string) => (/^(y|yes|yeah|yep|sure|correct)\b/i.test(v) ? "yes" : /^(n|no|nope|not)\b/i.test(v) ? "no" : null);
+  // Only a plain yes or no is taken as is; anything longer ("not sure", "no idea, what does that mean?") goes to Claude.
+  const yesNo = (v: string) => (/^(y|yes|yeah|yep|sure|correct)[.!]?$/i.test(v.trim()) ? "yes" : /^(n|no|nope)[.!]?$/i.test(v.trim()) ? "no" : null);
   const checkAnswer = (key: string, v: string) =>
     key.startsWith("q_") ? (yesNo(v) ? null : "Just yes or no is enough. Which is it?")
     : /email/i.test(key) ? (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? null : "That doesn't look like an email address. What should I use?")

@@ -5,7 +5,9 @@ import type { AssistContext, Capability, FormRow, GlanceLine, Guide, Prerequisit
 
 /** Answers about the developer, reused across every guide (emails, URLs). */
 const SHARED_KEY = "olg.facts.v1";
-const SHARED_VARS = new Set(["q_gmailServerData", "q_slackMarketplace", "q_notionMarketplace", "supportEmail", "contactEmail", "testUserEmail", "redirectUrl", "homepageUrl", "privacyUrl", "termsUrl", "deauthUrl", "dataDeletionUrl"]);
+// Facts about the developer reused across setups. Answers about one setup (q_*) and per-app values like
+// the redirect URL stay with that setup.
+const SHARED_VARS = new Set(["supportEmail", "contactEmail", "testUserEmail", "homepageUrl", "privacyUrl", "termsUrl", "deauthUrl", "dataDeletionUrl"]);
 import { CONCEPTS } from "@/lib/types";
 import { useProfile } from "@/lib/profile";
 import { termFor, appName } from "@/lib/terms";
@@ -218,7 +220,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     }
     try {
       // Answers about the developer (emails, URLs) are shared across guides; project values are per guide.
-      const shared = JSON.parse(localStorage.getItem(SHARED_KEY) || "{}");
+      const shared = Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem(SHARED_KEY) || "{}")).filter(([k]) => SHARED_VARS.has(k)));
       setVars({ ...shared, ...JSON.parse(localStorage.getItem(varsKey) || "{}") });
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -298,7 +300,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   // Which prerequisites this developer needs: decided from the audience and selected scopes, or asked in the chat.
   const prereqView = (() => {
     const external = !!audience && !internal;
-    const out = { need: [] as { p: Prerequisite }[], ask: [] as { p: Prerequisite }[], skip: [] as { p: Prerequisite; reason: string }[] };
+    const out = { need: [] as { p: Prerequisite }[], ask: [] as { p: Prerequisite }[], skip: [] as { p: Prerequisite; reason: string; answerKey?: string }[] };
     for (const p of r.prerequisites) {
       const w = p.when;
       if (p.requirement === "required" || !w) { if (p.requirement === "optional") out.skip.push({ p, reason: "Optional." }); else out.need.push({ p }); continue; }
@@ -307,7 +309,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
       if (w.scopes?.length && !(worst && (w.scopes as string[]).includes(worst))) { out.skip.push({ p, reason: `Only with ${w.scopes.join(" or ")} scopes, and your selection ${worst ? `is ${worst}` : "has none yet"}.` }); continue; }
       const ans = w.ask ? vars[w.ask.key] : undefined;
       if (w.ask && !ans) { out.ask.push({ p }); continue; }
-      if (ans === "no") { out.skip.push({ p, reason: "You said this doesn't apply." }); continue; }
+      if (ans === "no") { out.skip.push({ p, reason: `You answered no to: ${w.ask!.question.replace(/\s*Answer yes or no\.?$/i, "")}`, answerKey: w.ask!.key }); continue; }
       out.need.push({ p });
     }
     return out;
@@ -542,10 +544,13 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
                 <details>
                   <summary className="label cursor-pointer hover:text-fg">Not needed for your setup ({prereqView.skip.length})</summary>
                   <div className="card divide-y divide-line mt-1.5">
-                    {prereqView.skip.map(({ p, reason }) => (
+                    {prereqView.skip.map(({ p, reason, answerKey }) => (
                       <div key={p.item} className="p-3 text-muted">
                         <div>{p.item}</div>
-                        <div className="text-[12px] text-faint mt-0.5">{reason}</div>
+                        <div className="text-[12px] text-faint mt-0.5">
+                          {reason}
+                          {answerKey && <> <button className="link ml-1" onClick={() => saveVars({ [answerKey]: "" })}>Change answer</button></>}
+                        </div>
                       </div>
                     ))}
                   </div>
