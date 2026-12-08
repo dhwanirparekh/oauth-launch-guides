@@ -86,8 +86,8 @@ export const notion: Guide = {
     { stage: "authorize", symptom: "Wrong workspace shows as owner", likelyCause: "Connection was created while in a different workspace.", causeConfidence: "confirmed", recovery: "Create a new connection from the right workspace (can't move).", evidence: ["n-public"] },
   ],
   alternatives: [
-    { name: "Notion MCP (DCR)", summary: "Dynamic Client Registration: the client registers itself, no manual client ID or secret.", limitations: "Tool surface follows Notion's MCP server; tool execution not yet verified in our research.", when: "Agent frameworks that speak MCP. Observed to take a few clicks." },
-    { name: "Internal connection token", summary: "Single-workspace token, no OAuth.", limitations: "Only works in one workspace.", when: "Internal tools." },
+    { name: "Notion MCP (DCR)", summary: "Dynamic Client Registration: the client registers itself, no manual client ID or secret.", limitations: "Tool surface follows Notion's MCP server; tool execution not yet verified in our research.", when: "Agent frameworks that speak MCP. Observed to take a few clicks.", url: "https://developers.notion.com/docs/mcp" },
+    { name: "Internal connection token", summary: "Single-workspace token, no OAuth.", limitations: "Only works in one workspace.", when: "Internal tools.", url: "https://developers.notion.com/guides/get-started/internal-connections" },
   ],
   handoff: {
     agent: ["Produce redirect URI", "Map actions to capabilities", "Run /v1/search and diagnose", "Draft the listing copy"],

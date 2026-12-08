@@ -113,8 +113,8 @@ export const gmail: Guide = {
     { stage: "launch", symptom: "Verification pending for weeks with no email", likelyCause: "Queue backlog or a missed Trust & Safety email.", causeConfidence: "possible", recovery: "Check spam on the developer contact address and reply on the existing thread.", escalation: "Google Cloud support or the OAuth verification forum.", evidence: ["g-forum"] },
   ],
   alternatives: [
-    { name: "Composio managed OAuth", summary: "Use Composio's verified Google client so users can connect immediately.", limitations: "Consent screen shows Composio, not your brand; you depend on their approved scopes.", when: "Prototyping, or before your own verification lands." },
-    { name: "Internal audience", summary: "If every user is in your Google Workspace org, choose Internal and skip verification.", limitations: "Users outside the org get an org_internal error.", when: "Internal tools only." },
+    { name: "Composio managed OAuth", summary: "Use Composio's verified Google client so users can connect immediately.", limitations: "Consent screen shows Composio, not your brand; you depend on their approved scopes.", when: "Prototyping, or before your own verification lands.", url: "https://docs.composio.dev/docs/authentication/custom-app-vs-managed-app" },
+    { name: "Internal audience", summary: "If every user is in your Google Workspace org, choose Internal and skip verification.", limitations: "Users outside the org get an org_internal error.", when: "Internal tools only.", url: "https://support.google.com/cloud/answer/15549945" },
   ],
   handoff: {
     agent: ["Map use case to minimum scopes and draft justifications", "Generate and validate redirect URIs", "Audit homepage and privacy policy against Google's list", "Write the demo-video shot list", "Run and diagnose the first API call"],

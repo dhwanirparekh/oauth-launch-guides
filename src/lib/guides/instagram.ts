@@ -108,8 +108,8 @@ export const instagram: Guide = {
     { stage: "authorize", symptom: "400 'Matching code was not found or was already used'", likelyCause: "Code reused or older than 1 hour.", causeConfidence: "confirmed", recovery: "Restart authorization and exchange immediately once.", evidence: ["ig-login"] },
   ],
   alternatives: [
-    { name: "Instagram API with Facebook Login", summary: "Older path via a linked Facebook Page.", limitations: "Needs Page linkage; can't mix with Instagram Login in one app.", when: "You already manage users' Pages." },
-    { name: "Composio managed auth", summary: "Connect through an already-reviewed app if offered.", limitations: "Not your brand; scopes fixed by provider.", when: "Before your own review lands." },
+    { name: "Instagram API with Facebook Login", summary: "Older path via a linked Facebook Page.", limitations: "Needs Page linkage; can't mix with Instagram Login in one app.", when: "You already manage users' Pages.", url: "https://developers.facebook.com/docs/instagram-platform/instagram-api-with-facebook-login" },
+    { name: "Composio managed auth", summary: "Connect through an already-reviewed app if offered.", limitations: "Not your brand; scopes fixed by provider.", when: "Before your own review lands.", url: "https://docs.composio.dev/docs/authentication/custom-app-vs-managed-app" },
   ],
   handoff: {
     agent: ["Preflight: account types, docs, portfolio", "Generate callback URLs", "Run token exchange and diagnose by stage", "Draft review descriptions and screencast script"],

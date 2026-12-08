@@ -154,7 +154,7 @@ export function normalizeGuide(input: unknown, query: string): { ok: true; guide
       causeConfidence: oneOf(x.causeConfidence, ["confirmed", "likely", "possible"] as const, "possible"),
       recovery: str(x.recovery), escalation: str(x.escalation) || undefined, evidence: refs(x.evidence),
     })),
-    alternatives: arr(g.alternatives).map((x) => ({ name: str(x.name), summary: str(x.summary), limitations: str(x.limitations), when: str(x.when) })),
+    alternatives: arr(g.alternatives).map((x) => ({ name: str(x.name), summary: str(x.summary), limitations: str(x.limitations), when: str(x.when), url: /^https:\/\//.test(str(x.url)) ? str(x.url) : undefined })),
     handoff: {
       agent: arr<string>((g.handoff as AnyObj | undefined)?.agent).map(String),
       developer: arr<string>((g.handoff as AnyObj | undefined)?.developer).map(String),

@@ -96,8 +96,8 @@ export const slack: Guide = {
     { stage: "test", symptom: "ratelimited on conversations.history (HTTP 429)", likelyCause: "Non-Marketplace commercial app limited to 1 req/min, 15 objects per call.", causeConfidence: "likely", recovery: "Back off using Retry-After; use Events API instead of polling; consider Marketplace.", evidence: ["s-rate"] },
   ],
   alternatives: [
-    { name: "Composio managed Slack auth", summary: "Connect via Composio's existing Slack app.", limitations: "App name in Slack is Composio's; rate-limit status depends on their listing.", when: "Prototyping." },
-    { name: "Internal (customer-built) app", summary: "If only your own workspace uses it, don't distribute.", limitations: "Single workspace.", when: "Internal agents. Keeps 50+ req/min history limits." },
+    { name: "Composio managed Slack auth", summary: "Connect via Composio's existing Slack app.", limitations: "App name in Slack is Composio's; rate-limit status depends on their listing.", when: "Prototyping.", url: "https://docs.composio.dev/docs/authentication/custom-app-vs-managed-app" },
+    { name: "Internal (customer-built) app", summary: "If only your own workspace uses it, don't distribute.", limitations: "Single workspace.", when: "Internal agents. Keeps 50+ req/min history limits.", url: "https://docs.slack.dev/distribution" },
   ],
   handoff: {
     agent: ["Generate the app manifest", "Map actions to bot/user scopes", "Run auth.test and decode errors", "Pre-check Marketplace listing and privacy policy"],

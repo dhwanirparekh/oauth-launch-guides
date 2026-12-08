@@ -286,7 +286,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
       {alts.map((a) => {
         const managed = /composio/i.test(a.name);
         const internalAlt = /internal/i.test(a.name);
-        const docs = TOOLKITS[guide.id]?.source;
+        // Every card gets a docs link; Composio-managed falls back to Composio's own explainer.
+        const learn = a.url || (managed ? "https://docs.composio.dev/docs/authentication/custom-app-vs-managed-app" : undefined);
         return (
           <div key={a.name} className="p-3 flex flex-col gap-2">
             <div>
@@ -297,18 +298,14 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
               <div><dt className="label !text-[10.5px] mb-0.5">Best for</dt><dd className="text-fg">{a.when}</dd></div>
               <div><dt className="label !text-[10.5px] mb-0.5">Trade-off</dt><dd className="text-fg">{a.limitations}</dd></div>
             </dl>
-            {withActions && managed && (
+            {(learn || (withActions && (managed || internalAlt))) && (
               <div className="flex flex-wrap items-center gap-3 mt-0.5">
-                <a className="btn btn-ghost !py-1 text-[12.5px]" href="https://platform.composio.dev" target="_blank" rel="noreferrer">Use Composio managed auth ↗</a>
-                {docs && <a className="link text-[12.5px]" href={docs} target="_blank" rel="noreferrer">How it works</a>}
+                {withActions && managed && <a className="btn btn-ghost !py-1 text-[12.5px]" href="https://platform.composio.dev" target="_blank" rel="noreferrer">Use Composio managed auth ↗</a>}
+                {withActions && internalAlt && <button className="btn btn-ghost !py-1 text-[12.5px]" onClick={() => switchAudience(INTERNAL_AUDIENCE)}>Switch this guide to my own team</button>}
+                {learn && <a className="link text-[12.5px] text-muted" href={learn} target="_blank" rel="noreferrer">Learn more ↗</a>}
               </div>
             )}
-            {withActions && internalAlt && (
-                <div className="flex flex-wrap items-center gap-3 mt-0.5">
-                  <button className="btn btn-ghost !py-1 text-[12.5px]" onClick={() => switchAudience(INTERNAL_AUDIENCE)}>Switch this guide to my own team</button>
-                  <span className="text-[12px] text-faint">You chose {audience || "external customers"} on the first screen. Switching updates the steps and prerequisites.</span>
-                </div>
-            )}
+            {withActions && internalAlt && <div className="text-[12px] text-faint">You chose {audience || "external customers"} on the first screen. Switching updates the steps and prerequisites.</div>}
           </div>
         );
       })}

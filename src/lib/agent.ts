@@ -278,7 +278,7 @@ const SUBMIT_GUIDE: Anthropic.Beta.BetaTool = {
         type: "array",
         items: {
           type: "object",
-          properties: { name: { type: "string" }, summary: { type: "string" }, limitations: { type: "string" }, when: { type: "string" } },
+          properties: { name: { type: "string" }, summary: { type: "string" }, limitations: { type: "string" }, when: { type: "string" }, url: { type: "string", description: "Official docs page for this path, one you actually saw. Omit if none." } },
           required: ["name", "summary", "limitations", "when"],
         },
       },

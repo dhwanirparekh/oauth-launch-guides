@@ -94,8 +94,8 @@ export const canva: Guide = {
     { stage: "configure", symptom: "Lost the client secret", likelyCause: "Secrets display once.", causeConfidence: "confirmed", recovery: "Generate a new secret and update your auth config.", evidence: ["c-create"] },
   ],
   alternatives: [
-    { name: "Canva MCP via DCR", summary: "Dynamic client registration observed as an alternative to manual credentials.", limitations: "Different tool surface; successful connection not yet verified.", when: "MCP-native agents." },
-    { name: "Composio managed auth", summary: "Use Composio's reviewed Canva app if available.", limitations: "Not your branding.", when: "Before your review completes." },
+    { name: "Canva MCP via DCR", summary: "Dynamic client registration observed as an alternative to manual credentials.", limitations: "Different tool surface; successful connection not yet verified.", when: "MCP-native agents.", url: "https://canva.dev/docs/mcp/" },
+    { name: "Composio managed auth", summary: "Use Composio's reviewed Canva app if available.", limitations: "Not your branding.", when: "Before your review completes.", url: "https://docs.composio.dev/docs/authentication/custom-app-vs-managed-app" },
   ],
   handoff: {
     agent: ["Map actions to scopes and check scope alignment", "Generate PKCE test requests", "Pre-check submission checklist", "Draft listing and testing instructions"],

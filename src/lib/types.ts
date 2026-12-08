@@ -145,6 +145,7 @@ export interface Alternative {
   summary: string;
   limitations: string;
   when: string;
+  url?: string; // official docs for this path
 }
 
 export interface Guide {
