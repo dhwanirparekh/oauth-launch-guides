@@ -196,7 +196,6 @@ export function AgentChat({ guide, done, autoSend, ask, onAnswer, context, onDon
     <div className="flex flex-col flex-1 min-h-0">
       <div className="px-4 py-3 border-b border-line">
         <div className="font-medium text-[14px]">✦ Composio Agent</div>
-        <div className="text-[12px] text-muted">Blockers, scopes, review prep for {guide.provider}. Paste or attach a screenshot of an error. Don&apos;t paste secrets.</div>
       </div>
       <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
         {msgs.map((m, i) => (
