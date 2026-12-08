@@ -22,7 +22,7 @@ export function Library() {
     <div className="flex gap-6 px-6 lg:px-10 py-8">
       <div className="flex-1 min-w-0">
         <div className="flex items-baseline gap-2 mb-4">
-          <h1 className="text-[20px] font-semibold">{cat ?? "App Library"}</h1>
+          <h1 className="text-[20px] font-semibold">{cat ?? "Guide Library"}</h1>
           <span className="text-muted text-[13px]">{rows.length}</span>
         </div>
         <div className="card overflow-hidden">

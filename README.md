@@ -7,7 +7,7 @@ Built as a take-home for Composio's APM Integrations role. UI follows the Compos
 ## What's in it
 
 - **Agent home**: enter any app name or URL, plus what your agent will do with it and who will connect. Library apps open their guide; anything else is investigated live.
-- **App library**: 100 OAuth-capable apps, with **5 fully researched guides**: Gmail, Slack, Notion, Canva and Instagram. The other 95 apps are generated on demand.
+- **Guide library**: 100 OAuth-capable apps, with **5 fully researched guides**: Gmail, Slack, Notion, Canva and Instagram. The other 95 apps are generated on demand.
 - **Live investigation**: a Claude agent searches and reads the provider's official docs, then submits a structured guide (validated server-side) with sources. You can watch progress as it runs. Failures are recoverable and partial research stays visible.
 - **Each guide** (schema in `src/lib/types.ts`) has:
   - Readiness: difficulty 1–5 with a rationale, active effort vs. external wait vs. reported delays, cost, confidence level, irreversible choices, blocking dependencies

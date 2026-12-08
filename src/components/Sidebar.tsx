@@ -16,7 +16,7 @@ const ICONS = {
 
 const NAV: { href: string; label: string; icon: React.ReactNode }[] = [
   { href: "/", label: "Composio Agent", icon: <span className="text-[13px]">✦</span> },
-  { href: "/apps", label: "App Library", icon: ICONS.apps },
+  { href: "/apps", label: "Guide Library", icon: ICONS.apps },
   { href: "/history", label: "My Guides", icon: ICONS.guides },
   { href: "/profile", label: "Developer Profile", icon: ICONS.profile },
 ];
