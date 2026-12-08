@@ -301,10 +301,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             {guideActions()}
           </div>
           <div className="flex flex-wrap items-center gap-2 mb-3">
-            <span className={`chip ${guide.source === "library" ? "bg-ok-bg text-ok" : "bg-accent-bg text-accent"}`}>
-              {guide.source === "library" ? "Library guide" : "Generated live by agent"}
-            </span>
-            <span className="chip bg-raised text-muted">researched {guide.lastResearched}</span>
             <span className="chip bg-raised text-muted">OAuth: {guide.oauthSupport}</span>
           </div>
         </div>

@@ -42,13 +42,6 @@ export function AgentHome() {
         <div>
           <label className="label block mb-1.5">App name or website</label>
           <input className="input text-[15px]" autoFocus placeholder="e.g. Gmail, notion.so, or any app" value={app} onChange={(e) => setApp(e.target.value)} />
-          {app.trim() && (
-            <div className="text-[12px] mt-1.5 text-muted">
-              {match?.guide ? <>✓ <span className="text-ok">{match.name}</span> has a researched guide in the library.</>
-                : match ? <>{match.name} is in the library without a full guide yet. The agent will research it live.</>
-                : <>Not in the library. The agent will investigate it live (about 1–3 minutes).</>}
-            </div>
-          )}
         </div>
         <div>
           <label className="label block mb-1.5">What will your agent do with it?</label>
