@@ -178,9 +178,9 @@ export function InvestigateRun() {
         </ol>
         <div className="mt-6 pt-4 border-t border-line">
           <button className="text-[12.5px] text-muted hover:text-fg" onClick={() => setShowLog((v) => !v)}>
-            {showLog ? "▾ Hide" : "▸ See"} what it&apos;s doing <span className="font-mono text-faint">· {elapsed}s · {searches} searches · {pages} pages</span>
+            {showLog ? "▾ Hide" : "▸ See"} what it’s doing <span className="font-mono text-faint">· {elapsed}s · {searches} searches · {pages} pages</span>
           </button>
-          {showLog && <div className="mt-3">{log.length > 0 ? Log : <p className="text-muted text-[13px]">Finding the provider&apos;s developer docs…</p>}</div>}
+          {showLog && <div className="mt-3">{log.length > 0 ? Log : <p className="text-muted text-[13px]">Finding the provider’s developer docs…</p>}</div>}
         </div>
         {running && <p className="text-[11.5px] text-faint mt-3">It reads docs only. It never signs in to consoles or creates accounts.</p>}
       </div>
