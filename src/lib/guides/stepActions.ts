@@ -207,14 +207,14 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
     i3: {
       actionLabel: "Create Meta app",
       manualReason: "Meta has no public API for creating apps, so this is done in the App Dashboard.",
-      detail: "Create a Business-type app and add the Instagram product.",
+      detail: "Create an app with the Instagram use case.",
       form: [
-        { label: "Use case", value: "Other", pick: true },
-        { label: "App type", value: "Business", pick: true },
         { label: "App name", value: "{displayAppName}" },
         { label: "App contact email", value: "{contactEmail|<your email>}", key: "contactEmail", ask: "Which email should Meta use to contact you about this app?" },
+        { label: "Use case", value: "Manage messaging and content on Instagram", pick: true },
+        { label: "Business portfolio", value: "Your business portfolio, or skip for now", pick: true },
       ],
-      substeps: ["Click Create app and fill in each screen from the table.", "Add the Instagram product and click Set up."],
+      substeps: ["Click Create app and fill in each screen from the table.", "Click Go to dashboard, open the Instagram use case and click Customize.", "Choose API setup with Instagram login."],
     },
     i4: { substeps: ["Open App settings, then Basic.", "Connect your business portfolio.", "Complete Business Verification."] },
     i5: {
