@@ -10,7 +10,7 @@ export function GET() {
 
 /**
  * Creates a custom OAuth2 auth config in the developer's Composio project.
- * Only runs when the developer pressed Confirm in the UI (confirm: true), and only from this app's own pages.
+ * Only runs when the developer pressed Create in the UI (confirm: true), and only from this app's own pages.
  * The client secret is passed straight to Composio and never logged, stored or echoed back.
  */
 export async function POST(req: Request) {

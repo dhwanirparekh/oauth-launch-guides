@@ -7,7 +7,7 @@ type Saved = { id: string; toolkit: string; createdAt: string };
 /**
  * Creates the Composio auth config from the client ID and secret the developer just got from the provider.
  * Secrets are typed here (never in the chat), sent once to this app's server, and cleared right after.
- * Nothing is created until the developer presses Confirm.
+ * Nothing is created until the developer presses Create.
  */
 export function ComposioAuthConfig({ setupId, toolkitGuess, scopes, name }: { setupId: string; toolkitGuess: string; scopes: string[]; name: string }) {
   const key = `olg.authConfig.${setupId}`;
@@ -16,7 +16,6 @@ export function ComposioAuthConfig({ setupId, toolkitGuess, scopes, name }: { se
   const [toolkit, setToolkit] = useState(toolkitGuess);
   const [clientId, setClientId] = useState("");
   const [secret, setSecret] = useState("");
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -41,7 +40,7 @@ export function ComposioAuthConfig({ setupId, toolkitGuess, scopes, name }: { se
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      setConfirming(false); setBusy(false);
+      setBusy(false);
     }
   }
 
@@ -49,9 +48,7 @@ export function ComposioAuthConfig({ setupId, toolkitGuess, scopes, name }: { se
     return (
       <div className="card p-4 text-[13px] flex flex-col gap-1.5">
         <div className="label">Composio auth config</div>
-        <div><span className="text-[#22c55e]">✓</span> Created for <span className="font-mono">{saved.toolkit}</span>: <span className="font-mono">{saved.id}</span></div>
-        <div className="text-muted">Use this id when your agent connects users. You can edit or delete it in <a className="link" href="https://platform.composio.dev" target="_blank" rel="noreferrer">Composio ↗</a>.</div>
-        <button className="link text-[12px] self-start" onClick={() => { localStorage.removeItem(key); setSaved(null); }}>Create another</button>
+        <div><span className="text-[#22c55e]">✓</span> Auth config created. <a className="link" href="https://platform.composio.dev" target="_blank" rel="noreferrer">View in Composio ↗</a></div>
       </div>
     );
   }
@@ -65,7 +62,7 @@ export function ComposioAuthConfig({ setupId, toolkitGuess, scopes, name }: { se
       {enabled === false ? (
         <div className="text-muted">To create it from here, add <span className="font-mono text-fg">COMPOSIO_API_KEY</span> to <span className="font-mono">.env.local</span> and restart the server. Or create it in <a className="link" href="https://platform.composio.dev" target="_blank" rel="noreferrer">Composio ↗</a> with redirect URI <span className="font-mono text-fg break-all">{COMPOSIO_CALLBACK}</span>.</div>
       ) : (
-        <form className="flex flex-col gap-2" autoComplete="off" onSubmit={(e) => { e.preventDefault(); setError(""); setConfirming(true); }}>
+        <form className="flex flex-col gap-2" autoComplete="off" onSubmit={(e) => { e.preventDefault(); create(); }}>
           <label className="flex flex-col gap-1"><span className="text-faint text-[12px]">Composio toolkit</span>
             <input className="input font-mono" value={toolkit} onChange={(e) => setToolkit(e.target.value)} required /></label>
           <label className="flex flex-col gap-1"><span className="text-faint text-[12px]">Client ID</span>
@@ -73,17 +70,7 @@ export function ComposioAuthConfig({ setupId, toolkitGuess, scopes, name }: { se
           <label className="flex flex-col gap-1"><span className="text-faint text-[12px]">Client secret</span>
             <input className="input font-mono" type="password" autoComplete="new-password" value={secret} onChange={(e) => setSecret(e.target.value)} required spellCheck={false} /></label>
           <div className="text-[12px] text-faint">Sent once to your Composio project and not stored in this app. {scopes.length ? `${scopes.length} selected scope${scopes.length === 1 ? "" : "s"} included.` : "No scopes selected; Composio's defaults apply."}</div>
-          {!confirming ? (
-            <button className="btn btn-primary self-start" disabled={!toolkit || !clientId || !secret || enabled === null}>Create auth config</button>
-          ) : (
-            <div className="rounded-lg border border-line-strong p-3 flex flex-col gap-2">
-              <div>Create a custom OAuth auth config for <span className="font-mono">{toolkit}</span> in your Composio project? You can delete it there later.</div>
-              <div className="flex gap-2">
-                <button type="button" className="btn btn-primary" disabled={busy} onClick={create}>{busy ? "Creating…" : "Confirm"}</button>
-                <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setConfirming(false)}>Cancel</button>
-              </div>
-            </div>
-          )}
+          <button className="btn btn-primary self-start" disabled={busy || !toolkit || !clientId || !secret || enabled === null}>{busy ? "Creating…" : "Create auth config"}</button>
           {error && <div className="text-bad">{error}</div>}
         </form>
       )}
