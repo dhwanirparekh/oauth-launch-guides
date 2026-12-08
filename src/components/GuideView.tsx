@@ -885,9 +885,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             <span className="text-[12.5px] text-muted flex-1 min-w-[200px] max-w-[560px]">
               <span className="text-fg">Composio Agent can prepare this.</span> {s.agentCan}{s.agentNeeds && <> <span className="text-faint">Needs:</span> {s.agentNeeds}</>}
             </span>
-          ) : s.manualReason ? (
-            <span className="text-[12.5px] text-muted flex-1 min-w-[200px] max-w-[560px]"><span className="text-fg">Manual step.</span> {s.manualReason}</span>
-          ) : null}
+          ) : null /* Most steps are manual, so we don't label them. */}
           {agentDoable && !automationFor(s) ? (
             <button className="btn btn-primary ml-auto" onClick={() => askAgent(s, "do")}>✦ Let Composio Agent do it</button>
           ) : (
