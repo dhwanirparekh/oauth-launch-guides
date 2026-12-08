@@ -181,6 +181,9 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   // Values the agent produced on earlier steps (e.g. the project id), reused by later steps.
   const varsKey = `olg.vars.${guide.id}`;
   const [vars, setVars] = useState<Record<string, string>>({});
+  // The developer's own app name from the home form, used to name projects and apps.
+  const [myApp, setMyApp] = useState("");
+  useEffect(() => { setMyApp(localStorage.getItem("olg.myApp") ?? ""); }, []);
   useEffect(() => { try { setVars(JSON.parse(localStorage.getItem(varsKey) || "{}")); } catch {} }, [varsKey]);
   const saveVars = (v: Record<string, string>) => {
     const next = { ...vars, ...v };
@@ -189,8 +192,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   };
   const tmplValues: Record<string, string> = {
     ...vars,
-    suggestedProjectId: suggestId(`${guide.id}-agent`, useCase || guide.id),
-    suggestedAppName: `${guide.product.split(/[ ·]/)[0] || "My"} agent`.replace(/^(\w)/, (c) => c.toUpperCase()),
+    suggestedProjectId: myApp ? suggestId(myApp, `${myApp}:${guide.id}`) : suggestId(`${guide.id}-agent`, useCase || guide.id),
+    suggestedAppName: myApp || `${guide.product.split(/[ ·]/)[0] || "My"} agent`.replace(/^(\w)/, (c) => c.toUpperCase()),
     scopeCount: String(scopes.length),
     scopesJson: JSON.stringify(scopes),
   };
@@ -202,7 +205,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           howTo: ["Copy the commands.", "Run them where you're signed in to " + guide.provider + ".", "Come back and confirm below."],
           result: `${st.title}: done` }
       : undefined);
-  const VAR_LABEL: Record<string, string> = { projectId: "Project ID", appName: "App name", googleAccount: "Google account", slackWorkspace: "Slack workspace" };
+  const VAR_LABEL: Record<string, string> = { projectName: "Project name", projectId: "Project ID", appName: "App name", googleAccount: "Google account", slackWorkspace: "Slack workspace" };
   const worst = chosen.some((c) => c.sensitivity === "restricted") ? "restricted" : chosen.some((c) => c.sensitivity === "sensitive") ? "sensitive" : chosen.length ? "basic" : null;
 
   const past = profile.pastIntegrations.filter((s) => s !== guide.id);

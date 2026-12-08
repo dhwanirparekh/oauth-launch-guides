@@ -5,7 +5,7 @@ import { fill } from "@/lib/template";
 
 /**
  * Composio Agent prepares the step: values pre-filled, exact commands or a pre-filled link ready.
- * The user runs it where they're already signed in (Cloud Shell, Slack's create-app page), so no OAuth
+ * The user runs it where they're already signed in (the provider's console, Slack's create-app page), so no OAuth
  * client of ours is needed. Then they confirm, and later steps reuse the result.
  */
 export function AgentRun({ step, automation, values, isDone, onSave, onDone, onClose }: {
@@ -59,6 +59,7 @@ export function AgentRun({ step, automation, values, isDone, onSave, onDone, onC
                 ) : (
                   <>
                     <span className="font-mono truncate">{form[f.key]}</span>
+                    <button className="link text-[12px]" onClick={() => copy(f.key, form[f.key])}>{copied === f.key ? "Copied" : "Copy"}</button>
                     <button className="link text-[12px]" onClick={() => setEditing(f.key)}>Change</button>
                   </>
                 )}
@@ -69,7 +70,7 @@ export function AgentRun({ step, automation, values, isDone, onSave, onDone, onC
         </div>
       )}
 
-      {commands.length > 0 && (
+      {commands.length > 0 && !automation.commandsAlt && (
         <div>
           <div className="flex items-center justify-between mb-1">
             <span className="text-muted">Commands</span>
@@ -89,7 +90,7 @@ export function AgentRun({ step, automation, values, isDone, onSave, onDone, onC
       </ol>
 
       <div className="flex flex-wrap items-center gap-2">
-        {commands.length > 0 && (
+        {commands.length > 0 && !automation.commandsAlt && (
           <button className="btn btn-ghost" onClick={() => copy("cmd", commands.join("\n"))}>{copied === "cmd" ? "✓ Copied" : "Copy commands"}</button>
         )}
         <a className="btn btn-primary" href={t(automation.open.url)} target="_blank" rel="noreferrer" onClick={() => setOpened(true)}>
@@ -107,10 +108,22 @@ export function AgentRun({ step, automation, values, isDone, onSave, onDone, onC
       ) : (
         <div className={`flex flex-wrap items-center gap-2 pt-2 border-t border-line ${opened ? "" : "opacity-70"}`}>
           <span className="text-muted flex-1 min-w-[200px]">
-            {automation.produces?.includes("projectId") ? <>Did it finish? Check the project ID above matches what Cloud Shell printed.</> : <>Did it work?</>}
+            {automation.produces?.includes("projectId") ? <>Did it work? Check the project ID matches the one Google created.</> : <>Did it work?</>}
           </span>
           <button className="btn btn-ghost" onClick={confirm}>Yes, it worked</button>
         </div>
+      )}
+
+      {automation.commandsAlt && commands.length > 0 && (
+        <details className="text-[12.5px]">
+          <summary className="cursor-pointer text-muted hover:text-fg">Prefer a terminal? Run it in Cloud Shell instead</summary>
+          <div className="flex items-center justify-between mt-2 mb-1">
+            <span className="text-muted">Commands</span>
+            <button className="link text-[12px]" onClick={() => copy("cmd", commands.join("\n"))}>{copied === "cmd" ? "Copied" : "Copy"}</button>
+          </div>
+          <pre className="bg-raised rounded-md p-2 text-[11.5px] overflow-x-auto">{commands.join("\n")}</pre>
+          <a className="link text-[12px] inline-block mt-1.5" href={automation.commandsAlt.url} target="_blank" rel="noreferrer" onClick={() => setOpened(true)}>{automation.commandsAlt.label} ↗</a>
+        </details>
       )}
 
       {(automation.files ?? []).map((f) => {

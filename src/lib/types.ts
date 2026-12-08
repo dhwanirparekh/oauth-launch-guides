@@ -51,7 +51,7 @@ export interface Step {
 
 /**
  * An agent-prepared step: Composio Agent fills in the values and builds the exact commands or link,
- * and the user runs them where they're already signed in (e.g. Google Cloud Shell, Slack's create-app page).
+ * and the user runs them where they're already signed in (e.g. the Google Cloud console, Slack's create-app page).
  * No OAuth client of ours is involved. Text fields are templates: {key} comes from saved values and context.
  */
 export interface Automation {
@@ -65,6 +65,8 @@ export interface Automation {
   result: string;
   /** Saved values that later steps reuse. */
   produces?: string[];
+  /** Show the commands as an optional terminal route (Cloud Shell) instead of the main path. */
+  commandsAlt?: { label: string; url: string };
   /** Other steps the same run completes (e.g. enabling the API along with creating the project). */
   alsoCompletes?: string[];
   /** Copy-ready files, e.g. a manifest. */

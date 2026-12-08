@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { matchApp } from "@/lib/catalog";
 import { AppIcon } from "@/components/ui";
@@ -18,6 +18,8 @@ export function AgentHome() {
   const router = useRouter();
   const [app, setApp] = useState("");
   const [intent, setIntent] = useState("");
+  const [myApp, setMyApp] = useState("");
+  useEffect(() => { setMyApp(localStorage.getItem("olg.myApp") ?? ""); }, []);
   const [audience, setAudience] = useState(AUDIENCES[2]);
   const match = app.trim() ? matchApp(app) : undefined;
 
@@ -25,6 +27,7 @@ export function AgentHome() {
     e?.preventDefault();
     if (!app.trim()) return;
     localStorage.setItem("olg.audience", audience);
+    localStorage.setItem("olg.myApp", myApp.trim());
     const qs = new URLSearchParams({ intent, audience });
     if (match?.guide) router.push(`/apps/${match.slug}?${qs}`);
     else router.push(`/investigate?${new URLSearchParams({ q: app.trim(), intent, audience })}`);
@@ -46,6 +49,10 @@ export function AgentHome() {
         <div>
           <label className="label block mb-1.5">What will your agent do with it?</label>
           <textarea className="input min-h-[64px]" placeholder="e.g. Read incoming emails and draft replies. We'll pick the minimum scopes from this." value={intent} onChange={(e) => setIntent(e.target.value)} />
+        </div>
+        <div>
+          <label className="label block mb-1.5">Your app's name <span className="normal-case tracking-normal text-faint">(optional)</span></label>
+          <input className="input" placeholder="e.g. Acme Assistant. We'll use it to name your project and app." value={myApp} onChange={(e) => setMyApp(e.target.value)} />
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <div>
