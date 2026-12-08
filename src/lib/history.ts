@@ -23,7 +23,7 @@ export function getLocal(id: string): Guide | null {
 const O = "olg.opened.v1";
 export type OpenedItem = {
   id: string; provider: string; product: string; difficulty: number; source: string;
-  href: string; intent: string; totalSteps: number; doneSteps?: number; lastActive: string;
+  href: string; intent: string; audience?: string; totalSteps: number; doneSteps?: number; lastActive: string;
 };
 export function recordOpened(item: Omit<OpenedItem, "lastActive">) {
   try {

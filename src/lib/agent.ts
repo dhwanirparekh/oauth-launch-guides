@@ -613,3 +613,47 @@ ${stepMode
   else if (stepMode) yield { type: "error", message: "Composio Agent didn't return a result for this step. Try again.", recoverable: true };
   yield { type: "done" };
 }
+
+/**
+ * Turns a free-form reply to one form question ("same", "use my support email", "it's ops at acme dot dev")
+ * into the value to enter, using what the developer already told us. Returns a value, or a short follow-up
+ * question when the reply doesn't settle it. Never invents a value the developer didn't give.
+ */
+export async function interpretAnswer(input: {
+  label: string; question: string; key: string; answer: string; known: Record<string, string>;
+}): Promise<{ value?: string; reply?: string }> {
+  const kind = input.key.startsWith("q_") ? 'exactly "yes" or "no"' : /email/i.test(input.key) ? "one email address" : /url/i.test(input.key) ? "one full https:// URL" : "a short text value";
+  const known = Object.entries(input.known).map(([k, v]) => `- ${k}: ${v}`).join("\n") || "(nothing yet)";
+  const res = await client().messages.create({
+    model: MODEL,
+    max_tokens: 400,
+    system:
+      "You fill one field of an OAuth app setup form from the developer's chat reply. " +
+      "Resolve references like \"same\", \"same as before\", \"use my support email\" or \"my gmail\" against the values they already gave. " +
+      "Fix obvious spoken forms (\"ops at acme dot dev\" is ops@acme.dev). " +
+      "Never invent a value: if the reply and known values don't settle it, ask one short, friendly follow-up question instead. " +
+      "Always answer by calling the fill tool.",
+    messages: [{
+      role: "user",
+      content: `Field: ${input.label}\nQuestion asked: ${input.question}\nExpected: ${kind}\nValues the developer already gave:\n${known}\n\nTheir reply: ${input.answer}`,
+    }],
+    tools: [{
+      name: "fill",
+      description: "Return the value for the field, or a follow-up question if the reply doesn't determine it.",
+      input_schema: {
+        type: "object",
+        properties: {
+          value: { type: "string", description: "The exact value to enter in the field. Omit if unsure." },
+          reply: { type: "string", description: "A one-sentence follow-up question, only when value is omitted." },
+        },
+      },
+    }],
+    tool_choice: { type: "tool", name: "fill" },
+  });
+  const block = res.content.find((b) => b.type === "tool_use");
+  const out = (block?.type === "tool_use" ? block.input : {}) as { value?: unknown; reply?: unknown };
+  return {
+    value: typeof out.value === "string" && out.value.trim() ? out.value.trim().slice(0, 300) : undefined,
+    reply: typeof out.reply === "string" ? out.reply.slice(0, 300) : undefined,
+  };
+}

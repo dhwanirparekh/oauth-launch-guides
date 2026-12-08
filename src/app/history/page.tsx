@@ -22,7 +22,12 @@ export default function Page() {
     all.sort((a, b) => b.lastActive.localeCompare(a.lastActive));
     setRows(all);
   }, []);
-  const hrefOf = (r: Row) => (r.intent ? `${r.href}?intent=${encodeURIComponent(r.intent)}` : r.href);
+  const hrefOf = (r: Row) => {
+    const q = new URLSearchParams();
+    if (r.intent) q.set("intent", r.intent);
+    if (r.audience) q.set("audience", r.audience);
+    return q.size ? `${r.href}?${q}` : r.href;
+  };
   return (
     <div className="max-w-[860px] px-6 lg:px-10 py-8">
       <h1 className="text-[20px] font-semibold mb-1">My guides</h1>
@@ -38,7 +43,7 @@ export default function Page() {
                 <div className="flex-1 min-w-0">
                   <div className="font-medium">{r.provider} · {r.product}</div>
                   <div className="text-[12px] text-muted truncate">
-                    {r.intent || r.asked ? `${r.intent || r.asked} · ` : ""}{new Date(r.lastActive).toLocaleDateString()}
+                    {r.intent || r.asked ? `${r.intent || r.asked} · ` : ""}{r.audience ? `${r.audience} · ` : ""}{new Date(r.lastActive).toLocaleDateString()}
                   </div>
                 </div>
                 <div className={`text-[12px] whitespace-nowrap ${finished ? "text-[#22c55e]" : r.doneCount ? "text-fg" : "text-muted"}`}>

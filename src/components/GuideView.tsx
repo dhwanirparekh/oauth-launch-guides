@@ -95,7 +95,6 @@ function EvRefs({ ids, guide }: { ids?: string[]; guide: Guide }) {
 
 export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: string }) {
   const [profile] = useProfile();
-  const progressKey = `olg.progress.${guide.id}`;
   const [done, setDone] = useState<string[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [useCase, setUseCase] = useState(intent);
@@ -107,11 +106,16 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const { steps: allSteps, scopeStepId } = useMemo(() => withScopeStep(guide), [guide]);
   const [focus, setFocus] = useState("prereqs");
   const [lastFlow, setLastFlow] = useState(`step:${allSteps[0].id}`);
+  const [visitedStep, setVisitedStep] = useState(false);
   const [chatRequest, setChatRequest] = useState<{ n: number; step: Step; kind: "do" | "ask" | "stuck" } | undefined>();
-  const [audience, setAudience] = useState("");
+  const [audience, setAudience] = useState<string | null>(null);
   useEffect(() => setAudience(new URLSearchParams(window.location.search).get("audience") || localStorage.getItem("olg.audience") || ""), []);
+  // Each setup (app + who connects) keeps its own progress and values, so a new audience starts fresh.
+  const setupId = audience ? `${guide.id}@${audience.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}` : guide.id;
+  const progressKey = audience === null ? "" : `olg.progress.${setupId}`;
 
   useEffect(() => {
+    if (!progressKey) return;
     try {
       setDone(JSON.parse(localStorage.getItem(progressKey) || "[]"));
     } catch {}
@@ -127,27 +131,28 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const toggleDone = (id: string) => {
     const next = done.includes(id) ? done.filter((x) => x !== id) : [...done, id];
     setDone(next);
-    localStorage.setItem(progressKey, JSON.stringify(next));
+    if (progressKey) localStorage.setItem(progressKey, JSON.stringify(next));
   };
 
   const markDone = (id: string) => { if (!done.includes(id)) toggleDone(id); };
   // The step that embeds the scope mapper: where scopes are added in the provider's console.
   const scopeStep = allSteps.find((st) => st.id === scopeStepId)!;
   // Hide steps that don't apply to this audience (e.g. production review when only your team connects).
-  const internal = isInternalAudience(audience);
+  const internal = isInternalAudience(audience ?? "");
   // Only show steps they actually have to do: optional steps, and production-only steps for internal apps, are hidden.
   const hiddenSteps = allSteps.filter((st) => st.requirement === "optional" || (internal && st.requirement !== "required" && !!st.condition && EXTERNAL_ONLY.test(st.condition)));
   // Steps that don't apply to this audience stay hidden; change "Who will connect" to see them.
   const steps = allSteps.filter((st) => !hiddenSteps.includes(st));
   // Remember this guide in "My guides" when it's opened, and bump it whenever progress changes.
   useEffect(() => {
+    if (audience === null) return;
     recordOpened({
-      id: guide.id, provider: guide.provider, product: guide.product, difficulty: guide.readiness.difficulty,
+      id: setupId, audience, provider: guide.provider, product: guide.product, difficulty: guide.readiness.difficulty,
       source: guide.source ?? "agent", href: window.location.pathname, intent: useCase, totalSteps: allSteps.length - hiddenSteps.length,
       doneSteps: allSteps.filter((st) => !hiddenSteps.includes(st) && done.includes(st.id)).length,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [guide.id, done.length, useCase, allSteps.length, hiddenSteps.length]);
+  }, [setupId, audience, done.length, useCase, allSteps.length, hiddenSteps.length]);
   // Generated guides without per-step notes: surface rejection risks on the launch steps.
   const anyNotes = allSteps.some((st) => st.notes?.length);
   const notesFor = (st: Step) => {
@@ -188,12 +193,13 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const scopes = Array.from(new Set(chosen.flatMap((c) => c.scopes)));
   // Values the agent produced on earlier steps (e.g. the project id), reused by later steps.
   // v2: values saved before the agent run was real (simulated project ids) are dropped.
-  const varsKey = `olg.vars.v2.${guide.id}`;
+  const varsKey = audience === null ? "" : `olg.vars.v2.${setupId}`;
   const [vars, setVars] = useState<Record<string, string>>({});
   // The developer's own app name from the home form, used to name projects and apps.
   const [myApp, setMyApp] = useState("");
   useEffect(() => { setMyApp(localStorage.getItem("olg.myApp") ?? ""); }, []);
   useEffect(() => {
+    if (!varsKey) return;
     const legacy = `olg.vars.${guide.id}`;
     if (localStorage.getItem(legacy) !== null) {
       // The old simulated run saved project ids that were never created and marked its steps done. Undo both once.
@@ -222,7 +228,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     try { localStorage.setItem(SHARED_KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(SHARED_KEY) || "{}"), ...shared })); } catch {}
   };
   // A form value Composio Agent is asking for in the chat.
-  const [chatAsk, setChatAsk] = useState<{ id: number; key: string; label: string; question: string } | undefined>();
+  const [chatAsk, setChatAsk] = useState<AgentAsk | undefined>();
   const tmplValues: Record<string, string> = {
     ...vars,
     suggestedProjectId: myApp ? suggestId(myApp, `${myApp}:${guide.id}`) : suggestId(`${guide.id}-agent`, useCase || guide.id),
@@ -242,7 +248,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           howTo: ["Copy the commands.", "Run them where you're signed in to " + guide.provider + ".", "Come back and confirm below."],
           result: `${st.title}: done` }
       : undefined);
-  const VAR_LABEL: Record<string, string> = { redirectUrl: "Redirect URL", projectName: "Project name", projectId: "Project ID", appName: "App name", googleAccount: "Google account", slackWorkspace: "Slack workspace" };
+  const VAR_LABEL: Record<string, string> = { redirectUrl: "Redirect URL", projectName: "Project name", projectId: "Project ID", appName: "App name", googleAccount: "Google account", slackWorkspace: "Slack workspace", supportEmail: "User support email", contactEmail: "Developer contact email", testUserEmail: "Test user email", homepageUrl: "Website", privacyUrl: "Privacy policy URL", termsUrl: "Terms URL" };
   const worst = chosen.some((c) => c.sensitivity === "restricted") ? "restricted" : chosen.some((c) => c.sensitivity === "sensitive") ? "sensitive" : chosen.length ? "basic" : null;
 
   const past = profile.pastIntegrations.filter((s) => s !== guide.id);
@@ -298,6 +304,9 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const flow = steps.map((st) => `step:${st.id}`);
   const fi = flow.indexOf(focus);
   const inFlow = fi >= 0;
+  // Has the developer opened a step or marked one done in this setup?
+  const started = done.length > 0 || visitedStep;
+  const resumeAt = visitedStep && flow.includes(lastFlow) ? lastFlow : nextStep && flow.includes(`step:${nextStep.id}`) ? `step:${nextStep.id}` : flow[0];
   const focusStep = focus.startsWith("step:") ? allSteps.find((st) => `step:${st.id}` === focus) : undefined;
   // Values this page still needs from the developer. Composio Agent asks for them in the chat, one at a time,
   // and each answer fills the page; nothing is made up.
@@ -309,7 +318,9 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   useEffect(() => {
     if (!nextMissing || chatAsk?.key === nextMissing.key) return;
     const lead = focusStep ? `To fill in **${nextMissing.label}** on "${focusStep.title}": ` : "";
-    setChatAsk((p) => ({ id: (p?.id ?? 0) + 1, key: nextMissing.key!, label: nextMissing.label, question: lead + nextMissing.ask! }));
+    setChatAsk((p) => ({ id: (p?.id ?? 0) + 1, key: nextMissing.key!, label: nextMissing.label, question: lead + nextMissing.ask!,
+      // What the developer already told us, so replies like "same" can be resolved.
+      known: Object.fromEntries(Object.entries(vars).filter(([k, v]) => !k.startsWith("q_") && v).map(([k, v]) => [VAR_LABEL[k] ?? k, v])) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus, nextMissing?.key]);
   const asking = nextMissing && chatAsk?.key === nextMissing.key ? nextMissing.key : undefined;
@@ -318,7 +329,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const show = (id: string) => focus === id;
   const jump = (id: string) => {
     setFocus(id);
-    if (flow.includes(id)) setLastFlow(id);
+    if (flow.includes(id)) { setLastFlow(id); setVisitedStep(true); }
     scroller.current?.scrollTo({ top: 0 });
   };
   const askAgent = (step: Step, kind: "do" | "ask" | "stuck") => {
@@ -502,7 +513,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
                 </details>
               )}
             </div>
-            <button className="btn btn-primary mt-5" onClick={() => jump(`step:${steps[0].id}`)}>Start step 1: {steps[0].title} →</button>
+            
           </Section>)}
 
           {/* Steps */}
@@ -613,7 +624,9 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             <>
               {fi > 0 ? (
                 <button className="btn btn-ghost h-10 min-w-[150px] !px-5" onClick={() => jump(flow[fi - 1])}>← {flowLabel(flow[fi - 1])}</button>
-              ) : <span className="min-w-[150px]" />}
+              ) : (
+                <button className="btn btn-ghost h-10 min-w-[150px] !px-5" onClick={() => jump("prereqs")}>← Before you start</button>
+              )}
               <span className="flex-1 text-center font-mono text-[12px] text-muted">
                 Step {fi + 1} of {steps.length}
               </span>
@@ -621,6 +634,11 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
                 {fi < flow.length - 1 ? flowLabel(flow[fi + 1]) : "Last step"} →
               </button>
             </>
+          ) : focus === "prereqs" ? (
+            // Nothing to go back to yet: the only way on is into the steps (or back to where they left off).
+            <button className="btn btn-primary h-10 !px-5 ml-auto" onClick={() => jump(resumeAt)}>
+              {started ? `Continue ${flowLabel(resumeAt)}` : `Start step 1: ${steps[0].title}`} →
+            </button>
           ) : (
             <button className="btn btn-ghost h-10 min-w-[150px] !px-5" onClick={() => jump(lastFlow)}>← Back to {flow.includes(lastFlow) ? flowLabel(lastFlow) : "steps"}</button>
           )}
@@ -634,7 +652,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
 
       <FloatingChat guide={guide} done={done} onDone={markDone}
         context={{
-          intent: useCase, audience, selectedScopes: scopes, section: focus, stepId: focusStep?.id,
+          intent: useCase, audience: audience ?? "", selectedScopes: scopes, section: focus, stepId: focusStep?.id,
           steps: steps.map((st, i) => ({ id: st.id, n: i + 1, title: st.title })),
           facts: Object.fromEntries(Object.entries(vars).map(([k, v]) => [VAR_LABEL[k] ?? k, v])),
         }}
@@ -866,7 +884,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
 
   function glance() {
     // The numbers depend on who connects: testing alone or your own team skips most reviews.
-    const ag = /just me/i.test(audience) ? r.byAudience?.testing : isInternalAudience(audience) ? r.byAudience?.team ?? r.byAudience?.testing : undefined;
+    const ag = /just me/i.test(audience ?? "") ? r.byAudience?.testing : isInternalAudience(audience ?? "") ? r.byAudience?.team ?? r.byAudience?.testing : undefined;
     return (
       <div className="flex flex-col gap-4">
         <div className="label">At a glance</div>

@@ -8,7 +8,7 @@ import { humanizeStepIds } from "@/lib/template";
 
 type Msg = { role: "user" | "assistant"; content: string; display?: string; notes?: string[]; error?: boolean; result?: StepResult; stepId?: string };
 /** A value Composio Agent asks the user for, to fill a form row (e.g. the support email). */
-export type AgentAsk = { id: number; key: string; label: string; question: string };
+export type AgentAsk = { id: number; key: string; label: string; question: string; known?: Record<string, string> };
 export type AgentRequest = { id: number; text: string; display?: string; mode?: "chat" | "step"; stepId?: string };
 /** What the agent's latest reply means for the user: it needs an answer, or it finished something on its own. */
 export type AgentStatus = { n: number; kind: "waiting"; question: string } | { n: number; kind: "done"; headline: string };
@@ -95,19 +95,47 @@ export function AgentChat({ guide, done, autoSend, ask, onAnswer, context, onDon
   async function send(text: string, opts: Omit<AgentRequest, "id" | "text"> = {}) {
     if (!text.trim() || busy) return;
     if (pending && !opts.mode) {
-      const v = text.trim();
-      const problem = checkAnswer(pending.key, v);
+      let v = text.trim();
       setInput("");
-      if (problem) { setMsgs((cur) => [...cur, { role: "user", content: v }, { role: "assistant", content: problem }]); return; }
+      setMsgs((cur) => [...cur, { role: "user", content: v }]);
+      // A plain email, URL or yes/no is taken as is. Anything else ("same", "use my support email")
+      // is read by Claude against the values already given.
+      if (checkAnswer(pending.key, v)) {
+        setBusy(true);
+        let got: { value?: string; reply?: string } | null = null;
+        try {
+          const res = await fetch("/api/answer", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ key: pending.key, label: pending.label, question: pending.question, answer: v, known: pending.known ?? {} }) });
+          if (res.ok) got = await res.json();
+        } catch {}
+        setBusy(false);
+        // If Claude can't be reached, still handle "same" by reusing the last value of the same kind.
+        if (!got && /^(the )?same\b/i.test(v)) {
+          const sameKind = Object.values(pending.known ?? {}).filter((x) => !checkAnswer(pending.key, x));
+          if (sameKind.length) got = { value: sameKind[sameKind.length - 1] };
+        }
+        const value = got?.value ? (pending.key.startsWith("q_") ? yesNo(got.value) ?? got.value : got.value) : undefined;
+        if (!value || checkAnswer(pending.key, value)) {
+          setMsgs((cur) => [...cur, { role: "assistant", content: got?.reply || checkAnswer(pending.key, v)! }]);
+          return;
+        }
+        v = value;
+        if (!pending.key.startsWith("q_")) {
+          onAnswer?.(pending.key, v);
+          setMsgs((cur) => [...cur, { role: "assistant", content: `Got it: **${v}**. I've added it to the table as **${pending.label}**, ready to copy.` }]);
+          setPending(null);
+          return;
+        }
+      }
       if (pending.key.startsWith("q_")) {
         const a = yesNo(v)!;
         onAnswer?.(pending.key, a);
-        setMsgs((cur) => [...cur, { role: "user", content: v }, { role: "assistant", content: `Got it (${a}). I've updated **Before you start** to match.` }]);
+        setMsgs((cur) => [...cur, { role: "assistant", content: `Got it (${a}). I've updated **Before you start** to match.` }]);
         setPending(null);
         return;
       }
       onAnswer?.(pending.key, v);
-      setMsgs((cur) => [...cur, { role: "user", content: v }, { role: "assistant", content: `Thanks. I've added it to the table as **${pending.label}**, ready to copy. I'll reuse it in later steps.` }]);
+      setMsgs((cur) => [...cur, { role: "assistant", content: `Thanks. I've added it to the table as **${pending.label}**, ready to copy. I'll reuse it in later steps.` }]);
       setPending(null);
       return;
     }
