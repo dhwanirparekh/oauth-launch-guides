@@ -38,3 +38,19 @@ export function getOpened(): OpenedItem[] {
 export function getProgress(id: string): string[] {
   try { return JSON.parse(localStorage.getItem(`olg.progress.${id}`) || "[]"); } catch { return []; }
 }
+
+/** Removes a guide from My guides, with its saved progress, setup values and choices in this browser.
+ *  A generated guide's local copy goes too once no other setup uses it. Nothing outside this browser is touched. */
+export function deleteOpened(id: string) {
+  try {
+    const left = getOpened().filter((o) => o.id !== id);
+    localStorage.setItem(O, JSON.stringify(left));
+    for (const k of ["olg.progress.", "olg.vars.v2.", "olg.ownApp.", "olg.authConfig."]) localStorage.removeItem(k + id);
+    const guideId = id.split("@")[0];
+    if (!left.some((o) => o.id.split("@")[0] === guideId)) {
+      localStorage.setItem(H, JSON.stringify(getHistory().filter((h) => h.id !== guideId)));
+      localStorage.removeItem(`olg.guide.${guideId}`);
+      localStorage.removeItem(`olg.progress.${guideId}`);
+    }
+  } catch {}
+}
