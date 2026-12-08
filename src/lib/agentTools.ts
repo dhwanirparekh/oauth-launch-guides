@@ -5,6 +5,7 @@ import { TOOLKITS } from "./guides/toolkits";
 import { getLibraryGuide } from "./guides";
 import { listGuides, loadGuide } from "./store";
 import { preselect } from "./scopes";
+import { composioRequest } from "./composioApi";
 
 /**
  * Tools Composio Agent can call besides web search and web fetch (which run on Anthropic's side).
@@ -13,9 +14,6 @@ import { preselect } from "./scopes";
  * None of them changes anything outside the app, and none returns credentials.
  */
 
-// Composio REST API (docs.composio.dev/reference). v3.1 is current; v3 is frozen but supported, so we fall back to it on 404.
-const COMPOSIO_API = process.env.COMPOSIO_API_BASE || "https://backend.composio.dev/api/v3.1";
-const COMPOSIO_API_V3 = COMPOSIO_API.replace(/\/v3\.1\/?$/, "/v3");
 const slugOf = (s: string) => s.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\.(com|io|so|co|app|dev)(\/.*)?$/, "").replace(/[^a-z0-9]+/g, "");
 const appInput = { type: "object", properties: { app: { type: "string", description: "App name, slug or domain, e.g. 'notion' or 'notion.so'." } }, required: ["app"] };
 
@@ -44,17 +42,7 @@ export const CONNECTED_ACCOUNTS_LOOKUP = {
   input_schema: appInput,
 };
 
-const NO_KEY = "COMPOSIO_API_KEY isn't set on the server, so live Composio data isn't available.";
-
-async function composioGet(path: string): Promise<Record<string, unknown>> {
-  const key = process.env.COMPOSIO_API_KEY;
-  if (!key) throw new Error(NO_KEY);
-  const call = (base: string) => fetch(`${base}${path}`, { headers: { "x-api-key": key }, signal: AbortSignal.timeout(10000) });
-  let res = await call(COMPOSIO_API);
-  if (res.status === 404 && COMPOSIO_API_V3 !== COMPOSIO_API) res = await call(COMPOSIO_API_V3);
-  if (!res.ok) throw new Error(`Composio API returned ${res.status} for ${path.split("?")[0]}`);
-  return res.json();
-}
+const composioGet = (path: string) => composioRequest("GET", path);
 
 type Obj = Record<string, unknown>;
 const items = (r: Obj | null) => ((r?.items ?? r?.data ?? []) as Obj[]);

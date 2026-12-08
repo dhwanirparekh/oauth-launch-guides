@@ -19,6 +19,8 @@ import { TOOLKITS } from "@/lib/guides/toolkits";
 import { preselect } from "@/lib/scopes";
 import { AgentRun, buildRun } from "./AgentRun";
 import { FormTable } from "./FormTable";
+import { ComposioAuthConfig } from "./ComposioAuthConfig";
+import { COMPOSIO_CALLBACK } from "@/lib/composioShared";
 import { fill, suggestId } from "@/lib/template";
 import type { Automation } from "@/lib/types";
 
@@ -227,7 +229,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     suggestedAppName: myApp || `${guide.product.split(/[ ·]/)[0] || "My"} agent`.replace(/^(\w)/, (c) => c.toUpperCase()),
     // App name as chosen on an earlier step (or suggested), and the redirect URL once the developer enters it.
     displayAppName: vars.appName || vars.projectName || myApp || `${guide.product.split(/[ ·]/)[0] || "My"} agent`.replace(/^(\w)/, (c) => c.toUpperCase()),
-    redirectUrl: vars.redirectUrl || "<callback URL from your Composio auth config>",
+    // Composio's documented callback; the auth config we create sends the same value, so they match.
+    redirectUrl: vars.redirectUrl || COMPOSIO_CALLBACK,
     scopeCount: String(scopes.length),
     scopesJson: JSON.stringify(scopes),
   };
@@ -240,6 +243,10 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           howTo: ["Copy the commands.", "Run them where you're signed in to " + guide.provider + ".", "Come back and confirm below."],
           result: `${st.title}: done` }
       : undefined);
+  // The step where the developer gets the client ID and secret (it's where the redirect URI is entered):
+  // the Composio auth config is created there. Falls back to the first authorize step.
+  const usesRedirect = (st: Step) => /redirectUrl/.test(JSON.stringify([st.form ?? [], st.automation ?? {}]));
+  const authConfigStepId = (steps.find(usesRedirect) ?? steps.find((st) => st.stage === "authorize"))?.id;
   // "Your setup" shows only what identifies the setup: the project (or, for apps without projects, the app name).
   const setupIds = (["projectName", "projectId"].some((k) => vars[k]) ? ["projectName", "projectId"] : ["appName"])
     .filter((k) => vars[k]).map((k) => [k, vars[k]] as const);
@@ -865,6 +872,10 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         {/* On wide screens these live in the right panel under "This step". */}
         <div className="xl:hidden">{stepTips(s)}</div>
         {isScope && <div className="mt-1">{scopeMapper()}</div>}
+        {s.id === authConfigStepId && ownApp && (
+          <ComposioAuthConfig setupId={setupId} scopes={scopes} name={`${tmplValues.displayAppName} (${guide.product})`}
+            toolkitGuess={TOOLKITS[guide.id] ? guide.id : guide.id.replace(/-[a-z0-9]{6}$/, "").replace(/-/g, "_")} />
+        )}
         {automationFor(s) && (
           <AgentRun key={s.id} step={s} automation={automationFor(s)!} values={tmplValues} isDone={isDone}
             edits={edits} onEdit={(e) => setRunEdits((p) => ({ ...p, [s.id]: e }))} asking={asking} onShowChat={showChat} onSave={saveVars} />
