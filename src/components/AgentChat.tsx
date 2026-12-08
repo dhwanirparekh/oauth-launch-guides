@@ -240,7 +240,7 @@ export function AgentChat({ guide, done, autoSend, ask, onAnswer, context, onDon
         <button type="button" className="btn btn-ghost !px-2.5" title="Attach a screenshot or PDF" aria-label="Attach a screenshot or PDF" onClick={() => fileInput.current?.click()}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5" /></svg>
         </button>
-        <input className="input" onPaste={(e) => { const f = Array.from(e.clipboardData.files)[0]; if (f) { e.preventDefault(); attach(f); } }} placeholder={pending ? `Your answer: ${pending.label}` : placeholder ?? "Ask anything about this setup"} key={pending ? `ask-${pending.id}` : placeholder} autoFocus={!!placeholder || !!pending} value={input} onChange={(e) => setInput(e.target.value)} />
+        <input className="input" onPaste={(e) => { const f = Array.from(e.clipboardData.files)[0]; if (f) { e.preventDefault(); attach(f); } }} placeholder={pending ? "Type your answer" : placeholder ?? "Ask anything about this setup"} key={pending ? `ask-${pending.id}` : placeholder} autoFocus={!!placeholder || !!pending} value={input} onChange={(e) => setInput(e.target.value)} />
         <button className="btn btn-primary" disabled={busy || (!input.trim() && !attachment)}>Send</button>
       </form>
     </div>
