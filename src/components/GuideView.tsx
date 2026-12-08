@@ -527,7 +527,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
                 {altList(true)}
                 <div className="flex flex-wrap items-center gap-3 mt-4">
                   <button className="btn btn-primary" onClick={() => chooseOwnApp(true)}>Yes, set up my own app</button>
-                  <button className="link text-[12.5px]" onClick={showChat}>Not sure? Ask Composio Agent which fits</button>
                 </div>
               </Section>
             )
