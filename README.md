@@ -2,8 +2,6 @@
 
 Step-by-step guides that take a developer from "I need my own OAuth app for X" to a working, approved app connected to Composio. It covers 100 apps, with 5 fully researched guides (Gmail, Slack, Notion, Canva and Instagram). **Composio Agent**, a Claude agent, researches any other app on demand and answers questions in a chat on every guide.
 
-Built as a take-home for Composio's APM Integrations role.
-
 ## Setup
 
 Requires Node 20.9+.
@@ -16,12 +14,12 @@ npm run dev        # http://localhost:3000
 
 Then set these in `.env.local`:
 
-| Variable | Needed for |
-|---|---|
-| `ANTHROPIC_API_KEY` | Live research of new apps and the Composio Agent chat. |
-| `COMPOSIO_API_KEY` | Recommended. It gives live Composio toolkit and scope data, a read-only view of your existing auth configs and connected accounts, and one-click auth config creation. |
-| `ANTHROPIC_MODEL`, `AGENT_EFFORT`, `COMPOSIO_API_BASE`, `GUIDE_STORE_DIR` | Optional overrides. The defaults are `claude-opus-5-5`, `medium`, Composio API v3.1 and `.data/guides`. |
-| `MOCK_AGENT=1` | Lets you click through the research flow without a key. It returns a labelled placeholder guide. |
+| Variable                                                                  | Needed for                                                                                                                                                             |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ANTHROPIC_API_KEY`                                                       | Live research of new apps and the Composio Agent chat.                                                                                                                 |
+| `COMPOSIO_API_KEY`                                                        | Recommended. It gives live Composio toolkit and scope data, a read-only view of your existing auth configs and connected accounts, and one-click auth config creation. |
+| `ANTHROPIC_MODEL`, `AGENT_EFFORT`, `COMPOSIO_API_BASE`, `GUIDE_STORE_DIR` | Optional overrides. The defaults are `claude-opus-5-5`, `medium`, Composio API v3.1 and `.data/guides`.                                                                |
+| `MOCK_AGENT=1`                                                            | Lets you click through the research flow without a key. It returns a labelled placeholder guide.                                                                       |
 
 Without any keys, the library guides, scope picker and progress tracking still work.
 
@@ -33,7 +31,7 @@ Without any keys, the library guides, scope picker and progress tracking still w
 - **The chat asks for missing values.** If a step needs something the app doesn't have yet, such as a contact email or redirect URL, Composio Agent asks for it in one short question, and the step updates. The chat minimizes itself once nothing else is needed.
 - **No Cloud Shell or pasted tokens.** We don't run provider scripts for the developer or ask them to paste admin tokens. Sign-in, MFA, accepting terms and submitting reviews stay with the developer, who is never asked to hand over credentials.
 - **The app creates the Composio auth config.** On the step where the developer gets a client ID and secret, one click creates a custom OAuth2 auth config in their Composio project with the selected scopes. The redirect URI everywhere is Composio's callback, so the provider and Composio always match. The secret goes straight to Composio and is never stored, logged or sent through the chat.
-- **Every claim carries an evidence label.** The labels are *firsthand* (seen in the console), *documented* (official docs), *reported* (forums and issue threads), *inferred* and *unverified*. Each source links with its retrieval date.
+- **Every claim carries an evidence label.** The labels are _firsthand_ (seen in the console), _documented_ (official docs), _reported_ (forums and issue threads), _inferred_ and _unverified_. Each source links with its retrieval date.
 - **Notes sit on the step where they matter.** Prerequisites, review waits and rejection risks appear on the step where they come up, filtered by who will connect: just you, your team, or external customers.
 
 ## How it works
