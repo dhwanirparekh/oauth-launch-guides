@@ -288,14 +288,14 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         const internalAlt = /internal/i.test(a.name);
         const docs = TOOLKITS[guide.id]?.source;
         return (
-          <div key={a.name} className="p-3.5 flex flex-col gap-2">
+          <div key={a.name} className="p-3 flex flex-col gap-2">
             <div>
               <div className="font-medium">{a.name}</div>
               <div className="text-muted text-[12.5px] mt-0.5">{a.summary}</div>
             </div>
-            <dl className="grid grid-cols-[84px_1fr] gap-x-3 gap-y-1 text-[12.5px]">
-              <dt className="text-faint">Best for</dt><dd>{a.when}</dd>
-              <dt className="text-faint">Trade-off</dt><dd className="text-muted">{a.limitations}</dd>
+            <dl className="grid sm:grid-cols-2 gap-x-5 gap-y-2 text-[12.5px] leading-snug">
+              <div><dt className="label !text-[10.5px] mb-0.5">Best for</dt><dd className="text-fg">{a.when}</dd></div>
+              <div><dt className="label !text-[10.5px] mb-0.5">Trade-off</dt><dd className="text-fg">{a.limitations}</dd></div>
             </dl>
             {withActions && managed && (
               <div className="flex flex-wrap items-center gap-3 mt-0.5">
