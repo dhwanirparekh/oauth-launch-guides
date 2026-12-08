@@ -519,7 +519,9 @@ function contextLines(ctx?: AssistContext) {
     `Who authorizes: ${ctx.audience || "not given (assume external customers)"}`,
     `Scopes currently selected in the scope mapper: ${ctx.selectedScopes?.length ? ctx.selectedScopes.join(", ") : "none"}`,
     ctx.section ? `Section on screen: ${ctx.section}` : "",
-    ctx.stepId ? `Step in focus: ${ctx.stepId}` : "",
+    ctx.stepId ? `Step in focus: ${ctx.steps?.find((x) => x.id === ctx.stepId) ? `step ${ctx.steps.find((x) => x.id === ctx.stepId)!.n}` : ctx.stepId}` : "",
+    ctx.steps?.length ? `Steps as numbered on the user's screen (id → number): ${ctx.steps.map((x) => `${x.id} = step ${x.n} "${x.title}"`).join("; ")}` : "",
+    ctx.facts && Object.keys(ctx.facts).length ? `Already set up: ${Object.entries(ctx.facts).map(([k, v]) => `${k} = ${v}`).join("; ")}` : "",
   ].filter(Boolean).join("\n");
 }
 
@@ -547,6 +549,7 @@ Guide (JSON, researched ${g.lastResearched}). Primary source, may be stale:
 <guide>${JSON.stringify(g)}</guide>
 
 Rules:
+- Refer to steps only as "step N" with its title, using the on-screen numbers above. Never show internal ids like g3 or s2.
 - Lead with the answer. No preamble, no restating the question, no "Here's", no closing offers.
 - Never ask about anything listed above as known. Ask only when an unknown fact would change the result, at most 2 questions.
 - When the developer is stuck, match their symptom against the guide's troubleshooting entries first (symptom, likely cause, recovery, escalation), then search if nothing fits. Say how confident the cause is.

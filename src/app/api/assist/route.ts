@@ -21,6 +21,13 @@ export async function POST(req: Request) {
     selectedScopes: Array.isArray(c.selectedScopes) ? c.selectedScopes.filter((x: unknown) => typeof x === "string").slice(0, 20) : undefined,
     section: text(c.section, 40),
     stepId: text(c.stepId, 40),
+    steps: Array.isArray(c.steps)
+      ? c.steps.slice(0, 40).filter((x: { id?: unknown; n?: unknown; title?: unknown }) => typeof x?.id === "string" && typeof x?.n === "number" && typeof x?.title === "string")
+          .map((x: { id: string; n: number; title: string }) => ({ id: x.id.slice(0, 20), n: x.n, title: x.title.slice(0, 120) }))
+      : undefined,
+    facts: c.facts && typeof c.facts === "object"
+      ? Object.fromEntries(Object.entries(c.facts as Record<string, unknown>).slice(0, 10).filter(([, v]) => typeof v === "string").map(([k, v]) => [k.slice(0, 40), (v as string).slice(0, 120)]))
+      : undefined,
   };
   return ndjson(assist({ guide: body.guide, messages, profile: body.profile, progress: body.progress, context, mode: body.mode === "step" ? "step" : "chat" }));
 }

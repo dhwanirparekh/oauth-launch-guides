@@ -2,7 +2,7 @@ import type { Step } from "../types";
 
 // Per-step presentation for the library guides: a button named for the page it opens, numbered
 // sub-steps instead of "A → B → C" paths, and which steps Composio Agent can do itself.
-type StepAction = Partial<Pick<Step, "actionLabel" | "substeps" | "detail" | "owner" | "agentCan" | "agentCommands" | "agentNeeds" | "manualReason" | "url">>;
+type StepAction = Partial<Pick<Step, "actionLabel" | "substeps" | "detail" | "owner" | "agentCan" | "agentCommands" | "agentNeeds" | "manualReason" | "url" | "automation">>;
 
 export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
   gmail: {
@@ -13,16 +13,30 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       owner: "agent+developer",
       agentCan: "Create the project for you with the Google Cloud CLI (Resource Manager API), using your Google sign-in.",
       agentNeeds: "Your Google sign-in on your machine (gcloud auth login), once.",
-      agentCommands: ["gcloud projects create <project-id> --name=\"<app name>\"", "gcloud config set project <project-id>"],
+      agentCommands: ["gcloud auth login", "gcloud projects create {projectId}{orgFlag}", "gcloud config set project {projectId}"],
+      automation: {
+        signIn: "Sign in with Google",
+        fields: [{ key: "projectId", label: "Project ID", default: "{suggestedProjectId}", hint: "6–30 lowercase letters, digits or hyphens. Can't be changed later." }],
+        choice: { key: "account", label: "Account", options: ["Personal Google account", "Company Google Workspace organization"] },
+        actions: ["Signed in to Google Cloud", "Creating project {projectId}", "Selecting {projectId} as your active project"],
+        result: "Project created: {projectId}",
+        produces: ["projectId"],
+      },
     },
     g3: {
       actionLabel: "Open Gmail API page",
       detail: "Turn on the Gmail API in your new project.",
-      substeps: ["Make sure your new project is selected at the top of the console.", "On the Gmail API page, click Enable.", "Wait until the page shows API enabled."],
+      substeps: ["Make sure {projectId|your new project} is selected at the top of the console.", "On the Gmail API page, click Enable.", "Wait until the page shows API enabled."],
       owner: "agent+developer",
       agentCan: "Enable the Gmail API for you with the Google Cloud CLI (Service Usage API), using your Google sign-in.",
       agentNeeds: "Your Google sign-in on your machine (gcloud auth login), once.",
-      agentCommands: ["gcloud services enable gmail.googleapis.com --project=<project-id>"],
+      agentCommands: ["gcloud services enable gmail.googleapis.com --project={projectId}"],
+      automation: {
+        signIn: "Sign in with Google",
+        fields: [{ key: "projectId", label: "Project", default: "{suggestedProjectId}" }],
+        actions: ["Signed in to Google Cloud", "Enabling gmail.googleapis.com in {projectId}", "Checking the Gmail API shows as enabled"],
+        result: "Gmail API enabled in {projectId}",
+      },
     },
     g4: {
       actionLabel: "Open Branding & Audience",
@@ -69,6 +83,17 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       agentCan: "Create the app from a manifest with your selected scopes and redirect URL (apps.manifest.create), which also covers the next step.",
       agentNeeds: "An app configuration token from your Slack apps page (Your App Configuration Tokens → Generate), once.",
       agentCommands: ["curl -X POST https://slack.com/api/apps.manifest.create -H \"Authorization: Bearer <config-token>\" --data-urlencode manifest@manifest.json"],
+      automation: {
+        signIn: "Connect Slack",
+        fields: [
+          { key: "appName", label: "App name", default: "{suggestedAppName}" },
+          { key: "redirectUrl", label: "Redirect URL", default: "<your Composio callback URL>", hint: "Paste the callback URL from your Composio auth config." },
+        ],
+        actions: ["Connected to Slack with your app configuration token", "Building a manifest with your {scopeCount} selected scopes and redirect URL", "Creating {appName} with apps.manifest.create"],
+        result: "{appName} created with {scopeCount} bot scopes and your redirect URL",
+        produces: ["appName"],
+        files: [{ name: "manifest.json", content: "{\n  \"display_information\": { \"name\": \"{appName}\" },\n  \"oauth_config\": {\n    \"redirect_urls\": [\"{redirectUrl}\"],\n    \"scopes\": { \"bot\": {scopesJson} }\n  }\n}" }],
+      },
       substeps: ["Click Create New App.", "Choose From scratch (or From a manifest).", "Name the app and pick your development workspace."],
     },
     s3: {

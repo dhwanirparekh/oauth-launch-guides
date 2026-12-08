@@ -9,6 +9,9 @@ import { encodeGuide, guideToMarkdown } from "@/lib/share";
 import { AppIcon, DifficultyMeter, KindBadge, ReqBadge, Section, SensBadge } from "./ui";
 import { AgentChat, type AgentRequest, type AgentStatus } from "./AgentChat";
 import { recordOpened } from "@/lib/history";
+import { AgentRun } from "./AgentRun";
+import { fill, suggestId } from "@/lib/template";
+import type { Automation } from "@/lib/types";
 
 const NOTE_STYLE: Record<StepNote["kind"], [string, string]> = {
   prereq: ["Have ready", "!text-info"],
@@ -100,7 +103,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const [focus, setFocus] = useState(`step:${allSteps[0].id}`);
   const [lastFlow, setLastFlow] = useState(`step:${allSteps[0].id}`);
   const [showAllSteps, setShowAllSteps] = useState(false);
-  const [chatRequest, setChatRequest] = useState<{ n: number; step: Step; kind: "do" | "walk" | "stuck" } | undefined>();
+  const [chatRequest, setChatRequest] = useState<{ n: number; step: Step; kind: "do" | "ask" | "stuck" } | undefined>();
   const [audience, setAudience] = useState("");
   useEffect(() => setAudience(new URLSearchParams(window.location.search).get("audience") || localStorage.getItem("olg.audience") || ""), []);
 
@@ -170,6 +173,29 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
 
   const chosen = guide.capabilities.filter((c) => selected.includes(c.id));
   const scopes = Array.from(new Set(chosen.flatMap((c) => c.scopes)));
+  // Values the agent produced on earlier steps (e.g. the project id), reused by later steps.
+  const varsKey = `olg.vars.${guide.id}`;
+  const [vars, setVars] = useState<Record<string, string>>({});
+  useEffect(() => { try { setVars(JSON.parse(localStorage.getItem(varsKey) || "{}")); } catch {} }, [varsKey]);
+  const saveVars = (v: Record<string, string>) => {
+    const next = { ...vars, ...v };
+    setVars(next);
+    localStorage.setItem(varsKey, JSON.stringify(next));
+  };
+  const tmplValues: Record<string, string> = {
+    ...vars,
+    suggestedProjectId: suggestId(`${guide.id}-agent`, useCase || guide.id),
+    suggestedAppName: `${guide.product.split(/[ ·]/)[0] || "My"} agent`.replace(/^(\w)/, (c) => c.toUpperCase()),
+    scopeCount: String(scopes.length),
+    scopesJson: JSON.stringify(scopes),
+  };
+  const [runStepId, setRunStepId] = useState<string | null>(null);
+  // Steps the agent can run itself: their own automation, or a generic one built from their commands.
+  const automationFor = (st: Step): Automation | undefined =>
+    st.automation ?? (st.agentCommands?.length && st.owner !== "developer"
+      ? { signIn: `Sign in to ${guide.provider}`, actions: st.agentCommands.map((c) => `Running ${c.split(" ").slice(0, 3).join(" ")}`), result: `${st.title}: done` }
+      : undefined);
+  const VAR_LABEL: Record<string, string> = { projectId: "Project ID", appName: "App name" };
   const worst = chosen.some((c) => c.sensitivity === "restricted") ? "restricted" : chosen.some((c) => c.sensitivity === "sensitive") ? "sensitive" : chosen.length ? "basic" : null;
 
   const past = profile.pastIntegrations.filter((s) => s !== guide.id);
@@ -219,7 +245,10 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     if (flow.includes(id)) setLastFlow(id);
     scroller.current?.scrollTo({ top: 0 });
   };
-  const askAgent = (step: Step, kind: "do" | "walk" | "stuck") => setChatRequest((p) => ({ n: (p?.n ?? 0) + 1, step, kind }));
+  const askAgent = (step: Step, kind: "do" | "ask" | "stuck") => {
+    if (kind === "do" && automationFor(step)) { jump(`step:${step.id}`); setRunStepId(step.id); return; }
+    setChatRequest((p) => ({ n: (p?.n ?? 0) + 1, step, kind }));
+  };
 
   return (
     <div className="flex">
@@ -494,8 +523,13 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
 
       <FloatingChat guide={guide} done={done} onDone={markDone}
         nextStep={focusStep && !done.includes(focusStep.id) ? focusStep : nextStep}
-        context={{ intent: useCase, audience, selectedScopes: scopes, section: focus, stepId: focusStep?.id }}
-        request={chatRequest} onShowStep={showStep} onApplyScopes={applyScopes} />
+        context={{
+          intent: useCase, audience, selectedScopes: scopes, section: focus, stepId: focusStep?.id,
+          steps: steps.map((st, i) => ({ id: st.id, n: i + 1, title: st.title })),
+          facts: Object.fromEntries(Object.entries(vars).map(([k, v]) => [VAR_LABEL[k] ?? k, v])),
+        }}
+        request={chatRequest} onShowStep={showStep} onApplyScopes={applyScopes}
+        onRun={(st) => { if (!automationFor(st)) return false; askAgent(st, "do"); return true; }} />
     </div>
   );
 
@@ -605,13 +639,13 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             <button onClick={() => toggleDone(s.id)} className={`btn ${isDone ? "!bg-[#22c55e]/15 !border-[#22c55e]/50 !text-[#22c55e] border" : "btn-ghost"}`}>{isDone ? "✓ Done" : "Mark done"}</button>
           </div>
         </div>
-        <p className="text-[14px] leading-relaxed">{s.detail}<EvRefs ids={s.evidence} guide={guide} /></p>
+        <p className="text-[14px] leading-relaxed">{fill(s.detail, tmplValues)}<EvRefs ids={s.evidence} guide={guide} /></p>
         {s.substeps && s.substeps.length > 0 && (
           <ol className="flex flex-col gap-2 text-[14px]">
             {s.substeps.map((x, i) => (
               <li key={i} className="flex gap-3">
                 <span className="w-5 h-5 shrink-0 mt-0.5 rounded-full bg-raised border border-line text-[11px] text-muted grid place-items-center">{i + 1}</span>
-                <span className="leading-relaxed">{x}</span>
+                <span className="leading-relaxed">{fill(x, tmplValues)}</span>
               </li>
             ))}
           </ol>
@@ -626,12 +660,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         {/* On wide screens these live in the right panel under "This step". */}
         <div className="xl:hidden">{stepTips(s)}</div>
         {isScope && <div className="mt-1">{scopeMapper()}</div>}
-        <div className="card p-3 text-[13px] flex flex-col gap-1">
-          <div><span className="text-muted">Done when: </span>{s.expected}</div>
-          {s.dependsOn && s.dependsOn.length > 0 && (
-            <div className="text-muted">After: {s.dependsOn.map((d) => { const i = steps.findIndex((x) => x.id === d); return i >= 0 ? `step ${i + 1}` : d; }).join(", ")}</div>
-          )}
-        </div>
         <div className="flex flex-wrap items-center gap-2">
           {agentDoable && s.agentCan ? (
             <span className="text-[12.5px] text-muted flex-1 min-w-[200px] max-w-[560px]">
@@ -641,11 +669,15 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             <span className="text-[12.5px] text-muted flex-1 min-w-[200px] max-w-[560px]"><span className="text-fg">Manual step.</span> {s.manualReason}</span>
           ) : null}
           {agentDoable ? (
-            <button className="btn btn-primary ml-auto" onClick={() => askAgent(s, "do")}>✦ Let Composio Agent do it</button>
+            <button className="btn btn-primary ml-auto" onClick={() => askAgent(s, "do")}>{automationFor(s) && isDone ? "✦ Run again" : "✦ Let Composio Agent do it"}</button>
           ) : (
-            <button className="btn btn-ghost ml-auto" onClick={() => askAgent(s, "walk")}>✦ Walk me through it</button>
+            <button className="link text-[13px] ml-auto" onClick={() => askAgent(s, "ask")}>✦ Ask Composio Agent about this step</button>
           )}
         </div>
+        {runStepId === s.id && automationFor(s) && (
+          <AgentRun key={s.id} step={s} automation={automationFor(s)!} values={tmplValues} isDone={false}
+            onSave={saveVars} onDone={() => markDone(s.id)} onClose={() => setRunStepId(null)} />
+        )}
       </section>
     );
   }
@@ -708,6 +740,13 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             <span className="font-mono text-[12px]">{required.filter((s) => done.includes(s.id)).length}/{required.length} steps</span>
           </div>
           <div className="h-1.5 bg-raised rounded mb-3"><div className="h-1.5 bg-accent rounded" style={{ width: `${pct}%` }} /></div>
+          {Object.keys(vars).length > 0 && (
+            <div className="flex flex-col gap-1 mb-3">
+              {Object.entries(vars).map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-3 text-[13px]"><span className="text-muted">{VAR_LABEL[k] ?? k}</span><span className="font-mono text-[12px] truncate">{v}</span></div>
+              ))}
+            </div>
+          )}
           {!nextStep && <div className="text-ok">All required steps checked. That's your record, not the provider's approval.</div>}
           {focusStep && hasTips(focusStep) && (
             <div className="mt-1 pt-3 border-t border-line">
@@ -721,10 +760,12 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   }
 }
 
-function FloatingChat({ guide, done, nextStep, onDone, context, request, onShowStep, onApplyScopes }: {
+function FloatingChat({ guide, done, nextStep, onDone, context, request, onShowStep, onApplyScopes, onRun }: {
   guide: Guide; done: string[]; nextStep?: Step; onDone: (id: string) => void; context: AssistContext;
-  request?: { n: number; step: Step; kind: "do" | "walk" | "stuck" };
+  request?: { n: number; step: Step; kind: "do" | "ask" | "stuck" };
   onShowStep: (s: Step) => void; onApplyScopes: (scopes: string[]) => void;
+  /** Runs an agent-doable step on its page; returns false when the step has no automation. */
+  onRun?: (s: Step) => boolean;
 }) {
   const [open, setOpen] = useState(false);
   // No pop-up by default. It appears only when Composio Agent is waiting on the user's answer;
@@ -732,6 +773,7 @@ function FloatingChat({ guide, done, nextStep, onDone, context, request, onShowS
   const [status, setStatus] = useState<AgentStatus | null>(null);
   const [seen, setSeen] = useState(0);
   const [autoSend, setAutoSend] = useState<AgentRequest | undefined>();
+  const [askTitle, setAskTitle] = useState<string | null>(null);
   const unseen = status && status.n !== seen && !open ? status : null;
   useEffect(() => {
     if (unseen?.kind !== "done") return;
@@ -740,15 +782,18 @@ function FloatingChat({ guide, done, nextStep, onDone, context, request, onShowS
   }, [unseen]);
   const onStatus = (s: AgentStatus | null) => { setStatus(s); if (open && s) setSeen(s.n); };
 
-  const ask = (step: Step, kind: "do" | "walk" | "stuck") => {
+  const ask = (step: Step, kind: "do" | "ask" | "stuck") => {
+    if (kind === "do" && onRun?.(step)) { setOpen(false); return; }
     onShowStep(step);
+    // "Ask" just opens the chat about this step; the user types their own question.
+    if (kind === "ask") { setAskTitle(step.title); setOpen(true); return; }
     const req: Omit<AgentRequest, "id"> = kind === "do"
-      ? { mode: "step", stepId: step.id, display: `Do it: ${step.title}`, text: `Do step ${step.id} ("${step.title}") for me: ${step.agentCan ?? step.detail}` + (step.agentCommands?.length
+      ? { mode: "step", stepId: step.id, display: `Do it: ${step.title}`, text: `Do the step "${step.title}" for me: ${step.agentCan ?? step.detail}` + (step.agentCommands?.length
         ? ` You can't sign in to the user's account from here, so hand over the exact commands as copy-ready outputs, with placeholders filled from what you know (for example a project id or app name based on the app, and the selected scopes): ${step.agentCommands.join(" ; ")}. If a manifest or config file is needed, include it as an output too. In "You do", say what to grant first: ${step.agentNeeds ?? "the one-time sign-in"}.`
         : "") }
       : kind === "stuck"
-      ? { display: `I'm stuck on: ${step.title}`, text: `I'm stuck on step ${step.id} ("${step.title}"). Ask me for the exact error or symptom if you need it, otherwise give the most likely cause and the fix, using the guide's troubleshooting entries.` }
-      : { display: `Walk me through: ${step.title}`, text: `Walk me through step ${step.id} ("${step.title}"): exactly what to click, and the one thing most likely to go wrong.` };
+      ? { display: `I'm stuck on: ${step.title}`, text: `I'm stuck on the step "${step.title}". Ask me for the exact error or symptom if you need it, otherwise give the most likely cause and the fix, using the guide's troubleshooting entries.` }
+      : { display: step.title, text: step.title };
     setAutoSend((prev) => ({ id: (prev?.id ?? 0) + 1, ...req }));
     setOpen(true);
   };
@@ -773,14 +818,12 @@ function FloatingChat({ guide, done, nextStep, onDone, context, request, onShowS
             <button className={`btn btn-primary ${compact ? "!py-1 !text-[12px]" : ""}`} onClick={() => ask(nextStep, "do")}>
               Let Composio Agent do it
             </button>
-          ) : (
-            <button className={`btn btn-primary ${compact ? "!py-1 !text-[12px]" : ""}`} onClick={() => ask(nextStep, "walk")}>
-              Walk me through it
-            </button>
-          )}
+          ) : !compact ? (
+            <button className="btn btn-primary" onClick={() => ask(nextStep, "ask")}>Ask Composio Agent</button>
+          ) : null}
           <button className={`btn btn-ghost ${compact ? "!py-1 !text-[12px]" : ""}`} onClick={() => onDone(nextStep.id)}>Mark done</button>
         </div>
-        {!agentDoable && !compact && <p className="text-[11px] text-faint mt-2">This step needs you (sign-in, verification or a submission). Composio Agent can guide you.</p>}
+
       </>
     );
   }
@@ -790,7 +833,7 @@ function FloatingChat({ guide, done, nextStep, onDone, context, request, onShowS
       {/* Keep the chat mounted so the conversation survives minimizing. */}
       <div className={`${open ? "flex" : "hidden"} fixed z-30 inset-0 sm:inset-auto sm:bottom-20 sm:right-5 sm:w-[400px] sm:h-[600px] sm:max-h-[calc(100vh-110px)] bg-panel sm:rounded-xl border border-line-strong shadow-2xl flex-col overflow-hidden`}>
         <button className="absolute top-2.5 right-3 text-muted hover:text-fg text-[18px] leading-none" onClick={() => setOpen(false)} aria-label="Minimize">–</button>
-        <AgentChat guide={guide} done={done} autoSend={autoSend} context={context} onDone={onDone} onApplyScopes={onApplyScopes} onStatus={onStatus} pinned={nextStep ? <div className="px-4 py-3 border-b border-line bg-raised/40 text-[13px]">{nextCard(true)}</div> : null} />
+        <AgentChat guide={guide} done={done} autoSend={autoSend} context={context} onDone={onDone} onApplyScopes={onApplyScopes} onStatus={onStatus} placeholder={askTitle ? `Ask about "${askTitle}"…` : undefined} pinned={nextStep ? <div className="px-4 py-3 border-b border-line bg-raised/40 text-[13px]">{nextCard(true)}</div> : null} />
       </div>
 
       {unseen?.kind === "waiting" && (

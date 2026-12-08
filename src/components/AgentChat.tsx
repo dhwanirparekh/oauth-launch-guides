@@ -5,6 +5,7 @@ import { useProfile } from "@/lib/profile";
 import { readEvents } from "@/lib/readStream";
 import { appName } from "@/lib/terms";
 import { Markdown } from "./Markdown";
+import { humanizeStepIds } from "@/lib/template";
 
 type Msg = { role: "user" | "assistant"; content: string; display?: string; notes?: string[]; error?: boolean; result?: StepResult; stepId?: string };
 export type AgentRequest = { id: number; text: string; display?: string; mode?: "chat" | "step"; stepId?: string };
@@ -22,15 +23,30 @@ function statusOf(m: Msg, n: number): AgentStatus | null {
   return last && last.endsWith("?") ? { n, kind: "waiting", question: last } : null;
 }
 
+/** Show step numbers the user sees ("step 2") instead of internal ids ("g3"), even if the model slips. */
+function humanizeResult(r: StepResult, steps?: { id: string; n: number }[]): StepResult {
+  const h = (t: string) => humanizeStepIds(t, steps);
+  return {
+    ...r, headline: h(r.headline), youDo: r.youDo.map(h), details: r.details ? h(r.details) : r.details,
+    outputs: r.outputs.map((o) => ({ ...o, label: h(o.label) })),
+    choices: r.choices.map((c) => ({ question: h(c.question), options: c.options.map((o) => ({ label: h(o.label), effect: h(o.effect) })) })),
+  };
+}
+/** True when markdown has real words, not just empty bullets. */
+const hasText = (md?: string) => !!md && /[A-Za-z0-9]/.test(md.replace(/^\s*([-*•]|\d+\.)\s*$/gm, ""));
+const cleanMd = (md: string) => md.split("\n").filter((l) => !/^\s*([-*•]|\d+\.)\s*$/.test(l)).join("\n");
+
 /** Compact text version of a step result, so follow-up turns keep the context. */
 const resultAsText = (r: StepResult) =>
   [`Result: ${r.headline}`, r.scopes?.length ? `Scopes: ${r.scopes.join(", ")}` : "", r.youDo.length ? `You do: ${r.youDo.join("; ")}` : ""].filter(Boolean).join("\n");
 
-export function AgentChat({ guide, done, autoSend, pinned, context, onDone, onApplyScopes, onStatus }: {
+export function AgentChat({ guide, done, autoSend, pinned, context, onDone, onApplyScopes, onStatus, placeholder }: {
   guide: Guide; done: string[]; autoSend?: AgentRequest; pinned?: React.ReactNode; context?: AssistContext;
   onDone?: (stepId: string) => void; onApplyScopes?: (scopes: string[]) => void;
   /** Called once each reply finishes, with what (if anything) the agent now needs from the user. */
   onStatus?: (s: AgentStatus | null) => void;
+  /** Input hint, e.g. when the chat was opened from a specific step. */
+  placeholder?: string;
 }) {
   const [profile] = useProfile();
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -127,12 +143,12 @@ export function AgentChat({ guide, done, autoSend, pinned, context, onDone, onAp
             {m.role === "assistant" ? (
               m.error ? <div className="text-bad">{m.content}</div>
               : m.result ? (
-                <StepResultCard result={m.result} isDone={!!m.stepId && done.includes(m.stepId)} busy={busy}
+                <StepResultCard result={humanizeResult(m.result, context?.steps)} isDone={!!m.stepId && done.includes(m.stepId)} busy={busy}
                   onChoose={(q, label) => send(`${q} → ${label}. Update the step result.`, { mode: "step", stepId: m.stepId, display: label })}
                   onConfirm={m.stepId && onDone ? () => { onDone(m.stepId!); if (m.result?.scopes?.length) onApplyScopes?.(m.result.scopes); } : undefined}
                   onApplyScopes={m.result.scopes?.length && onApplyScopes ? () => onApplyScopes(m.result!.scopes!) : undefined} />
               )
-              : m.content ? <Markdown text={m.content} /> : <span className="pulse text-muted">Working…</span>
+              : m.content ? <Markdown text={humanizeStepIds(m.content, context?.steps)} /> : <span className="pulse text-muted">Working…</span>
             ) : (
               m.display ?? m.content
             )}
@@ -141,7 +157,7 @@ export function AgentChat({ guide, done, autoSend, pinned, context, onDone, onAp
         <div ref={bottom} />
       </div>
       <form className="p-3 border-t border-line flex gap-2" onSubmit={(e) => { e.preventDefault(); send(input); }}>
-        <input className="input" placeholder="e.g. Login says 'no account found'" value={input} onChange={(e) => setInput(e.target.value)} />
+        <input className="input" placeholder={placeholder ?? "e.g. Login says 'no account found'"} key={placeholder} autoFocus={!!placeholder} value={input} onChange={(e) => setInput(e.target.value)} />
         <button className="btn btn-primary" disabled={busy || !input.trim()}>Send</button>
       </form>
     </div>
@@ -198,10 +214,10 @@ function StepResultCard({ result, isDone, busy, onChoose, onConfirm, onApplyScop
         </div>
       )}
 
-      {result.details && (
+      {hasText(result.details) && (
         <details className="text-[12.5px]">
           <summary className="cursor-pointer text-muted hover:text-fg">Why, and what I ruled out</summary>
-          <div className="mt-1.5"><Markdown text={result.details} /></div>
+          <div className="mt-1.5"><Markdown text={cleanMd(result.details!)} /></div>
         </details>
       )}
 

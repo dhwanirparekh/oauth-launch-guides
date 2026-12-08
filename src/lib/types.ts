@@ -31,6 +31,8 @@ export interface Step {
   agentNeeds?: string;
   /** Why this step stays manual, when the provider has no API for it. */
   manualReason?: string;
+  /** How Composio Agent runs this step itself: sign in once, then it does the work and reports the result. */
+  automation?: Automation;
   /** Exact console labels the developer will see, where verified. */
   uiLabels?: string[];
   dependsOn?: string[];
@@ -45,6 +47,27 @@ export interface Step {
   evidence?: string[];
   /** Readiness facts that matter on this step: what to have ready, waits, blockers, rejection risks. */
   notes?: StepNote[];
+}
+
+/**
+ * An agent-run step. Text fields are templates: {key} is filled from the guide's saved values
+ * (e.g. projectId, appName) and context (scopeCount, scopesJson); {key|fallback} shows fallback when unknown.
+ */
+export interface Automation {
+  /** Button text for the one-time sign-in, e.g. "Sign in with Google". */
+  signIn: string;
+  /** Values the run needs, pre-filled with a sensible default the user can change. */
+  fields?: { key: string; label: string; default: string; hint?: string }[];
+  /** A question with a default answer, e.g. personal account vs company organization. */
+  choice?: { key: string; label: string; options: string[] };
+  /** Progress lines shown while it runs. */
+  actions: string[];
+  /** The result line, e.g. "Project ID: {projectId}". */
+  result: string;
+  /** Saved values that later steps reuse. */
+  produces?: string[];
+  /** Copy-ready files for running it yourself, e.g. a manifest. */
+  files?: { name: string; content: string }[];
 }
 
 export interface StepNote {
@@ -231,4 +254,8 @@ export interface AssistContext {
   selectedScopes?: string[];
   section?: string;
   stepId?: string;
+  /** The steps as numbered on screen, so the agent says "step 3" instead of an internal id. */
+  steps?: { id: string; n: number; title: string }[];
+  /** Values already set up, e.g. { "Project ID": "gmail-agent-1234" }. */
+  facts?: Record<string, string>;
 }
