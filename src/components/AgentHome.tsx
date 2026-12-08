@@ -42,17 +42,21 @@ export function AgentHome() {
       </p>
 
       <form onSubmit={go} className="card p-5 mt-8 flex flex-col gap-6">
-        <div>
-          <label className="label block mb-1.5">App name or website</label>
-          <input className="input text-[15px]" autoFocus placeholder="e.g. Gmail, notion.so, or any app" value={app} onChange={(e) => setApp(e.target.value)} />
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label htmlFor="olg-app" className="label block mb-1.5">App you&apos;re integrating with</label>
+            <input id="olg-app" className="input text-[15px]" autoFocus placeholder="Name or website, e.g. Gmail or notion.so" value={app} onChange={(e) => setApp(e.target.value)} />
+            <div className="text-[12px] text-faint mt-1.5">The service your users connect, like Gmail or Slack.</div>
+          </div>
+          <div>
+            <label htmlFor="olg-myapp" className="label block mb-1.5">Your app&apos;s name <span className="normal-case tracking-normal text-faint">(optional)</span></label>
+            <input id="olg-myapp" className="input text-[15px]" placeholder="e.g. Acme Assistant" value={myApp} onChange={(e) => setMyApp(e.target.value)} />
+            <div className="text-[12px] text-faint mt-1.5">Your own product. Used to name the project and app you create.</div>
+          </div>
         </div>
         <div>
-          <label className="label block mb-1.5">What will your agent do with it?</label>
-          <textarea className="input min-h-[64px]" placeholder="e.g. Read incoming emails and draft replies. We'll pick the minimum scopes from this." value={intent} onChange={(e) => setIntent(e.target.value)} />
-        </div>
-        <div>
-          <label className="label block mb-1.5">Your app's name <span className="normal-case tracking-normal text-faint">(optional)</span></label>
-          <input className="input" placeholder="e.g. Acme Assistant. We'll use it to name your project and app." value={myApp} onChange={(e) => setMyApp(e.target.value)} />
+          <label htmlFor="olg-intent" className="label block mb-1.5">What will your agent do with it?</label>
+          <textarea id="olg-intent" className="input min-h-[64px]" placeholder="e.g. Read incoming emails and draft replies. We'll pick the minimum scopes from this." value={intent} onChange={(e) => setIntent(e.target.value)} />
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <div>
