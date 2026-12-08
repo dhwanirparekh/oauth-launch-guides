@@ -16,6 +16,7 @@ import { AppIcon, DifficultyMeter, KindBadge, Section, SensBadge } from "./ui";
 import { AgentChat, type AgentAsk, type AgentRequest, type AgentStatus } from "./AgentChat";
 import { recordOpened } from "@/lib/history";
 import { TOOLKITS } from "@/lib/guides/toolkits";
+import { preselect } from "@/lib/scopes";
 import { AgentRun, buildRun } from "./AgentRun";
 import { FormTable } from "./FormTable";
 import { fill, suggestId } from "@/lib/template";
@@ -61,23 +62,6 @@ function withScopeStep(guide: Guide): { steps: Step[]; scopeStepId: string } {
   let at = guide.steps.findIndex((st) => st.stage === "authorize" || st.stage === "test" || st.stage === "launch");
   if (at < 0) at = guide.steps.length;
   return { steps: [...guide.steps.slice(0, at), virtual, ...guide.steps.slice(at)], scopeStepId: virtual.id };
-}
-
-const STOP = new Set(["with", "from", "your", "user", "users", "the", "and", "only", "their", "into", "behalf", "own", "data"]);
-function intentHits(c: Capability, intent: string): { hits: number; need: number } {
-  const i = intent.toLowerCase();
-  const words = c.action.toLowerCase().replace(/[^a-z ]/g, " ").split(/\s+/).filter((w) => w.length > 3 && !STOP.has(w));
-  const stems = words.map((w) => w.replace(/(ing|es|s|e)$/, ""));
-  return { hits: stems.filter((s) => s.length > 2 && i.includes(s)).length, need: Math.min(2, stems.length) };
-}
-/** Capabilities that match the use case: strong matches first; if none, the best partial matches. */
-function preselect(caps: Capability[], intent: string): string[] {
-  if (!intent.trim()) return [];
-  const scored = caps.map((c) => ({ c, ...intentHits(c, intent) }));
-  const strong = scored.filter((x) => x.hits > 0 && x.hits >= x.need);
-  if (strong.length) return strong.map((x) => x.c.id);
-  const best = Math.max(0, ...scored.map((x) => x.hits));
-  return best ? scored.filter((x) => x.hits === best).map((x) => x.c.id) : [];
 }
 
 function EvRefs({ ids, guide }: { ids?: string[]; guide: Guide }) {

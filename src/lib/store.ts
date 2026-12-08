@@ -22,3 +22,20 @@ export async function loadGuide(id: string): Promise<Guide | null> {
     return null;
   }
 }
+
+/** Saved guides, newest first, as short summaries the agent can search. */
+export async function listGuides(): Promise<{ id: string; provider: string; product: string; generatedAt: string; difficulty: number }[]> {
+  try {
+    const files = (await fs.readdir(DIR)).filter((f) => f.endsWith(".json")).slice(0, 500);
+    const out = [];
+    for (const f of files) {
+      try {
+        const g = JSON.parse(await fs.readFile(path.join(DIR, f), "utf8")) as Guide;
+        out.push({ id: g.id, provider: g.provider, product: g.product, generatedAt: g.generatedAt, difficulty: g.readiness?.difficulty });
+      } catch {}
+    }
+    return out.sort((a, b) => (b.generatedAt ?? "").localeCompare(a.generatedAt ?? ""));
+  } catch {
+    return [];
+  }
+}

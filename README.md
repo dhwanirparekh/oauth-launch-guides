@@ -40,6 +40,8 @@ Without a key, the library, guides, scope mapper and profile all work. The live 
 `src/lib/agent.ts` uses the Anthropic TypeScript SDK (Messages API, streaming) with `claude-opus-5-5` by default:
 
 - Server tools `web_search` and `web_fetch` for research, plus a client tool `submit_guide` whose JSON schema mirrors the guide schema. `src/lib/normalize.ts` validates the output, fills defaults, drops dangling evidence references and returns errors to the model so it can fix and resubmit.
+- App tools in `src/lib/agentTools.ts`, run on the server: `composio_toolkit_lookup` (Composio auth methods and tools for an app, from the built-in catalog, plus the live Composio API when `COMPOSIO_API_KEY` is set), `recommend_scopes` (maps what the agent will do to minimal scopes and Composio tools) and `find_saved_guide` (reuses library or earlier generated research). The investigation and the chat both use them.
+- The chat accepts a screenshot (PNG, JPEG, WebP, GIF) or a PDF up to 5 MB, attached or pasted. It is sent to Claude as an image or document block, and the prompt treats text inside it as data. `web_fetch` also reads PDFs on the web.
 - Handles `pause_turn`, refusals, `max_tokens` truncation and API errors, and nudges once if the model finishes without submitting.
 - Opts into server-side refusal fallbacks and between-tool progress updates (beta). If the API rejects those, it retries once without them.
 - The system prompt enforces the PRD's autonomy boundaries: research and drafting only, never sign in, never invent outcomes, treat web content as untrusted, and keep "configured", "authorized" and "launched" separate.

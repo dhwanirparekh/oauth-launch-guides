@@ -6,7 +6,9 @@ import { readEvents } from "@/lib/readStream";
 import { Markdown } from "./Markdown";
 import { humanizeStepIds } from "@/lib/template";
 
-type Msg = { role: "user" | "assistant"; content: string; display?: string; notes?: string[]; error?: boolean; result?: StepResult; stepId?: string };
+/** A screenshot or PDF the developer attached, sent to Claude as an image or document block. */
+type Attachment = { name: string; mediaType: string; data: string };
+type Msg = { role: "user" | "assistant"; content: string; display?: string; attachment?: Attachment; notes?: string[]; error?: boolean; result?: StepResult; stepId?: string };
 /** A value Composio Agent asks the user for, to fill a form row (e.g. the support email). */
 export type AgentAsk = { id: number; key: string; label: string; question: string; known?: Record<string, string> };
 export type AgentRequest = { id: number; text: string; display?: string; mode?: "chat" | "step"; stepId?: string };
@@ -55,6 +57,19 @@ export function AgentChat({ guide, done, autoSend, ask, onAnswer, context, onDon
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [attachment, setAttachment] = useState<Attachment | null>(null);
+  const [attachError, setAttachError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  // Screenshots (PNG, JPEG, WebP, GIF) and PDFs up to 5 MB, read in the browser and sent with the next message.
+  const attach = (file?: File | null) => {
+    setAttachError(null);
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp|gif)$|^application\/pdf$/.test(file.type)) { setAttachError("Attach a screenshot (PNG, JPEG, WebP, GIF) or a PDF."); return; }
+    if (file.size > 5 * 1024 * 1024) { setAttachError("That file is over 5 MB."); return; }
+    const r = new FileReader();
+    r.onload = () => setAttachment({ name: file.name || "screenshot.png", mediaType: file.type, data: String(r.result).split(",")[1] ?? "" });
+    r.readAsDataURL(file);
+  };
   const bottom = useRef<HTMLDivElement>(null);
 
 
@@ -94,8 +109,9 @@ export function AgentChat({ guide, done, autoSend, ask, onAnswer, context, onDon
     : null;
 
   async function send(text: string, opts: Omit<AgentRequest, "id" | "text"> = {}) {
-    if (!text.trim() || busy) return;
-    if (pending && !opts.mode) {
+    if ((!text.trim() && !attachment) || busy) return;
+    if (!text.trim()) text = attachment?.mediaType === "application/pdf" ? "What does this document mean for my setup?" : "What's going on in this screenshot, and what should I do?";
+    if (pending && !opts.mode && !attachment) {
       let v = text.trim();
       setInput("");
       setMsgs((cur) => [...cur, { role: "user", content: v }]);
@@ -140,7 +156,8 @@ export function AgentChat({ guide, done, autoSend, ask, onAnswer, context, onDon
       setPending(null);
       return;
     }
-    const history: Msg[] = [...msgs.filter((m) => !m.error), { role: "user", content: text.trim(), display: opts.display }];
+    const history: Msg[] = [...msgs.filter((m) => !m.error), { role: "user", content: text.trim(), display: opts.display, attachment: attachment ?? undefined }];
+    setAttachment(null);
     setMsgs([...history, { role: "assistant", content: "", notes: [], stepId: opts.stepId }]);
     setInput("");
     setBusy(true);
@@ -151,7 +168,8 @@ export function AgentChat({ guide, done, autoSend, ask, onAnswer, context, onDon
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           guide, profile, progress: doneTitles, context, mode: opts.mode ?? "chat",
-          messages: history.map((m) => ({ role: m.role, content: m.result ? resultAsText(m.result) : m.content })).filter((m) => m.content),
+          // Only the latest attachment is sent again; earlier ones are summarized by the conversation so far.
+          messages: history.map((m, idx) => ({ role: m.role, content: m.result ? resultAsText(m.result) : m.content, ...(m.attachment && idx === history.length - 1 ? { attachment: { mediaType: m.attachment.mediaType, data: m.attachment.data } } : {}) })).filter((m) => m.content),
         }),
       });
       for await (const ev of readEvents(res)) {
@@ -161,6 +179,7 @@ export function AgentChat({ guide, done, autoSend, ask, onAnswer, context, onDon
           if (ev.type === "text") last.content += ev.text;
           else if (ev.type === "search") last.notes = [...(last.notes ?? []), `Searching: ${ev.query}`];
           else if (ev.type === "note") last.notes = [...(last.notes ?? []), ev.text];
+          else if (ev.type === "status") last.notes = [...(last.notes ?? []), ev.text];
           else if (ev.type === "error") { last.content = ev.message; last.error = true; }
           else if (ev.type === "step_result") { last.result = ev.result; last.stepId = ev.result.stepId ?? last.stepId; }
           copy[copy.length - 1] = last;
@@ -177,7 +196,7 @@ export function AgentChat({ guide, done, autoSend, ask, onAnswer, context, onDon
     <div className="flex flex-col flex-1 min-h-0">
       <div className="px-4 py-3 border-b border-line">
         <div className="font-medium text-[14px]">✦ Composio Agent</div>
-        <div className="text-[12px] text-muted">Blockers, scopes, review prep for {guide.provider}. Don't paste secrets.</div>
+        <div className="text-[12px] text-muted">Blockers, scopes, review prep for {guide.provider}. Paste or attach a screenshot of an error. Don&apos;t paste secrets.</div>
       </div>
       <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
         {msgs.map((m, i) => (
@@ -197,15 +216,33 @@ export function AgentChat({ guide, done, autoSend, ask, onAnswer, context, onDon
               )
               : m.content ? <Markdown text={humanizeStepIds(m.content, context?.steps)} /> : <span className="pulse text-muted">Working…</span>
             ) : (
-              m.display ?? m.content
+              <>
+                {m.attachment && (m.attachment.mediaType.startsWith("image/")
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={`data:${m.attachment.mediaType};base64,${m.attachment.data}`} alt={m.attachment.name} className="max-h-40 rounded mb-1.5" />
+                  : <div className="text-[12px] text-muted mb-1">📄 {m.attachment.name}</div>)}
+                {m.display ?? m.content}
+              </>
             )}
           </div>
         ))}
         <div ref={bottom} />
       </div>
+      {(attachment || attachError) && (
+        <div className="px-3 pt-2 flex items-center gap-2 text-[12px]">
+          {attachment ? <>
+            <span className="chip border-line-strong text-fg truncate max-w-[220px]">{attachment.mediaType === "application/pdf" ? "📄" : "🖼"} {attachment.name}</span>
+            <button type="button" className="text-muted hover:text-fg" onClick={() => setAttachment(null)} aria-label="Remove attachment">✕</button>
+          </> : <span className="text-bad">{attachError}</span>}
+        </div>
+      )}
       <form className="p-3 border-t border-line flex gap-2" onSubmit={(e) => { e.preventDefault(); send(input); }}>
-        <input className="input" placeholder={pending ? `Your answer: ${pending.label}` : placeholder ?? "Ask anything about this setup"} key={pending ? `ask-${pending.id}` : placeholder} autoFocus={!!placeholder || !!pending} value={input} onChange={(e) => setInput(e.target.value)} />
-        <button className="btn btn-primary" disabled={busy || !input.trim()}>Send</button>
+        <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf" className="hidden" onChange={(e) => { attach(e.target.files?.[0]); e.target.value = ""; }} />
+        <button type="button" className="btn btn-ghost !px-2.5" title="Attach a screenshot or PDF" aria-label="Attach a screenshot or PDF" onClick={() => fileInput.current?.click()}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5" /></svg>
+        </button>
+        <input className="input" onPaste={(e) => { const f = Array.from(e.clipboardData.files)[0]; if (f) { e.preventDefault(); attach(f); } }} placeholder={pending ? `Your answer: ${pending.label}` : placeholder ?? "Ask anything about this setup"} key={pending ? `ask-${pending.id}` : placeholder} autoFocus={!!placeholder || !!pending} value={input} onChange={(e) => setInput(e.target.value)} />
+        <button className="btn btn-primary" disabled={busy || (!input.trim() && !attachment)}>Send</button>
       </form>
     </div>
   );
