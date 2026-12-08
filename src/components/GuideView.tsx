@@ -361,6 +361,9 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     : (focusStep?.form ?? []).filter((row) => row.key && row.ask && !vars[row.key] && /^<[^>]+>$/.test(fill(row.value, tmplValues).trim()));
   const nextMissing = missing.find((row, i) => missing.findIndex((x) => x.key === row.key) === i);
   const [chatOpenSignal, setChatOpenSignal] = useState(0);
+  // Select any text in the guide, then "Explain this": Composio Agent explains it in this guide's context.
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [explainReq, setExplainReq] = useState<{ n: number; text: string; where?: string } | undefined>();
   useEffect(() => {
     if (!nextMissing || chatAsk?.key === nextMissing.key) return;
     setChatAsk((p) => ({ id: (p?.id ?? 0) + 1, key: nextMissing.key!, label: nextMissing.label, question: nextMissing.ask!,
@@ -426,7 +429,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         </div>
       </nav>
 
-      <div className="flex-1 min-w-0 px-6 lg:px-10 max-w-[880px] h-screen flex flex-col pt-6 pb-4">
+      <div ref={contentRef} className="flex-1 min-w-0 px-6 lg:px-10 max-w-[880px] h-screen flex flex-col pt-6 pb-4">
         {/* Identity */}
         <div className="shrink-0 mb-4">
           <div className="flex items-center gap-3 mb-2">
@@ -519,7 +522,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             ) : (
               <Section id="paths" kicker="Before you start" title="Do you need your own OAuth app?">
                 <p className="text-[13px] text-muted mb-3">
-                  Your own app shows your brand on the consent screen{r.difficulty >= 3 ? ", but it means Google review and more setup" : ""}. These get you connected sooner.
+                  Your own app shows your brand on the consent screen{r.difficulty >= 3 ? `, but it means ${guide.provider} review and more setup` : ""}. These get you connected sooner.
                 </p>
                 {altList(true)}
                 <div className="flex flex-wrap items-center gap-3 mt-4">
@@ -701,7 +704,10 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         {glance()}
       </aside>
 
-      <FloatingChat guide={guide} done={done} onDone={markDone}
+      <SelectionAsk containerRef={contentRef}
+        onAsk={(text) => setExplainReq((p) => ({ n: (p?.n ?? 0) + 1, text, where: focusStep ? `step ${steps.findIndex((x) => x.id === focusStep.id) + 1}, "${focusStep.title}"` : undefined }))} />
+
+      <FloatingChat guide={guide} done={done} onDone={markDone} explain={explainReq}
         context={{
           intent: useCase, audience: audience ?? "", selectedScopes: scopes, section: focus, stepId: focusStep?.id,
           steps: steps.map((st, i) => ({ id: st.id, n: i + 1, title: st.title })),
@@ -976,7 +982,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   }
 }
 
-function FloatingChat({ guide, done, onDone, context, request, onShowStep, onApplyScopes, onRun, formAsk, needsInput, openSignal, onAnswer }: {
+function FloatingChat({ guide, done, onDone, context, request, onShowStep, onApplyScopes, onRun, formAsk, needsInput, openSignal, onAnswer, explain }: {
+  explain?: { n: number; text: string; where?: string };
   formAsk?: AgentAsk; needsInput?: boolean; openSignal?: number; onAnswer: (key: string, value: string) => void;
   guide: Guide; done: string[]; onDone: (id: string) => void; context: AssistContext;
   request?: { n: number; step: Step; kind: "do" | "ask" | "stuck" };
@@ -1023,6 +1030,19 @@ function FloatingChat({ guide, done, onDone, context, request, onShowStep, onApp
     setAutoSend((prev) => ({ id: (prev?.id ?? 0) + 1, ...req }));
     setOpen(true);
   };
+  // "Explain this" on selected guide text: same conversation, answered in the context of this guide.
+  const lastExplain = useRef(0);
+  useEffect(() => {
+    if (!explain || explain.n === lastExplain.current) return;
+    lastExplain.current = explain.n;
+    const short = explain.text.length > 80 ? `${explain.text.slice(0, 77)}…` : explain.text;
+    setAutoSend((prev) => ({
+      id: (prev?.id ?? 0) + 1,
+      display: `Explain: "${short}"`,
+      text: `Explain this text from the ${guide.provider} guide${explain.where ? ` (it's on ${explain.where})` : ""}: "${explain.text}". Say what it means here, for this app and my setup, in plain words, and whether I need to do anything about it. Use the guide's own content; don't re-research unless the guide doesn't cover it.`,
+    }));
+    setOpen(true);
+  }, [explain, guide.provider]);
   // Buttons on the step page ask through here too, so everything lands in one conversation.
   const lastReq = useRef(0);
   useEffect(() => {
@@ -1093,4 +1113,50 @@ function IconBtn({ label, onClick, done, children }: { label: string; onClick: (
 function actionName(tool: string) {
   const t = tool.replace(/_/g, " ").toLowerCase();
   return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** A small "Explain this" button that appears over text selected inside the guide (mouse, keyboard or right-click). */
+function SelectionAsk({ containerRef, onAsk }: { containerRef: React.RefObject<HTMLDivElement | null>; onAsk: (text: string) => void }) {
+  const [sel, setSel] = useState<{ text: string; x: number; y: number } | null>(null);
+  useEffect(() => {
+    const read = () => {
+      const s = window.getSelection();
+      const text = s?.toString().replace(/\s+/g, " ").trim() ?? "";
+      const root = containerRef.current;
+      if (!s || s.rangeCount === 0 || text.length < 2 || !root || !root.contains(s.anchorNode) || !root.contains(s.focusNode)) { setSel(null); return; }
+      // Text typed into inputs isn't guide content.
+      const el = s.anchorNode instanceof Element ? s.anchorNode : s.anchorNode?.parentElement;
+      if (el?.closest("input,textarea,[contenteditable]")) { setSel(null); return; }
+      const r = s.getRangeAt(0).getBoundingClientRect();
+      if (!r.width && !r.height) { setSel(null); return; }
+      setSel({ text: text.slice(0, 600), x: Math.min(Math.max(r.left + r.width / 2, 90), window.innerWidth - 90), y: r.bottom + 8 });
+    };
+    const later = () => setTimeout(read, 0);
+    const hide = () => setSel(null);
+    document.addEventListener("mouseup", later);
+    document.addEventListener("keyup", later);
+    document.addEventListener("contextmenu", later);
+    const scroller = containerRef.current;
+    scroller?.addEventListener("scroll", hide, true);
+    window.addEventListener("resize", hide);
+    return () => {
+      document.removeEventListener("mouseup", later);
+      document.removeEventListener("keyup", later);
+      document.removeEventListener("contextmenu", later);
+      scroller?.removeEventListener("scroll", hide, true);
+      window.removeEventListener("resize", hide);
+    };
+  }, [containerRef]);
+  if (!sel) return null;
+  return (
+    <button
+      // Keep the selection when the button is pressed.
+      onMouseDown={(e) => e.preventDefault()}
+      onMouseUp={(e) => e.stopPropagation()}
+      onClick={() => { onAsk(sel.text); window.getSelection()?.removeAllRanges(); setSel(null); }}
+      style={{ left: sel.x, top: sel.y }}
+      className="fixed z-40 -translate-x-1/2 btn btn-primary shadow-lg !py-1 !px-2.5 text-[12.5px] whitespace-nowrap">
+      ✦ Explain this
+    </button>
+  );
 }
