@@ -179,12 +179,28 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const chosen = guide.capabilities.filter((c) => selected.includes(c.id));
   const scopes = Array.from(new Set(chosen.flatMap((c) => c.scopes)));
   // Values the agent produced on earlier steps (e.g. the project id), reused by later steps.
-  const varsKey = `olg.vars.${guide.id}`;
+  // v2: values saved before the agent run was real (simulated project ids) are dropped.
+  const varsKey = `olg.vars.v2.${guide.id}`;
   const [vars, setVars] = useState<Record<string, string>>({});
   // The developer's own app name from the home form, used to name projects and apps.
   const [myApp, setMyApp] = useState("");
   useEffect(() => { setMyApp(localStorage.getItem("olg.myApp") ?? ""); }, []);
-  useEffect(() => { try { setVars(JSON.parse(localStorage.getItem(varsKey) || "{}")); } catch {} }, [varsKey]);
+  useEffect(() => {
+    const legacy = `olg.vars.${guide.id}`;
+    if (localStorage.getItem(legacy) !== null) {
+      // The old simulated run saved project ids that were never created and marked its steps done. Undo both once.
+      localStorage.removeItem(legacy);
+      const runSteps = new Set(guide.steps.filter((st) => st.automation).map((st) => st.id));
+      try {
+        const prev: string[] = JSON.parse(localStorage.getItem(progressKey) || "[]");
+        const kept = prev.filter((id) => !runSteps.has(id));
+        localStorage.setItem(progressKey, JSON.stringify(kept));
+        setDone(kept);
+      } catch {}
+    }
+    try { setVars(JSON.parse(localStorage.getItem(varsKey) || "{}")); } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [varsKey]);
   const saveVars = (v: Record<string, string>) => {
     const next = { ...vars, ...v };
     setVars(next);
