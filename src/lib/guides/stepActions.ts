@@ -47,9 +47,9 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       actionLabel: "Open Google Auth Platform",
       form: [
         { label: "App name", value: "{appName}", key: "appName" },
-        { label: "User support email", value: "{supportEmail|<your email>}", key: "supportEmail", ask: "Which email should users see as the support contact on the consent screen? It has to be your Google account's email or a Google Group you manage." },
+        { label: "User support email", value: "{supportEmail|<your email>}", key: "supportEmail", ask: "Which support email? Use your Google account or a Group you manage." },
         { label: "Audience", value: "External", pick: true },
-        { label: "Contact information: Email addresses", value: "{contactEmail|<email for Google's notices>}", key: "contactEmail", ask: "Which email should Google send notices about this project to?" },
+        { label: "Contact information: Email addresses", value: "{contactEmail|<email for Google's notices>}", key: "contactEmail", ask: "Which email should get Google's notices?" },
         { label: "Google API Services: User Data Policy", value: "Tick I agree", pick: true },
       ],
       manualReason: "Google has no public API for the consent screen, scopes or OAuth clients (outside IAP), so this stays in the console.",
@@ -72,7 +72,7 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       detail: "Keep the app in Testing for now and list who may sign in, starting with you.",
       form: [
         { label: "Publishing status", value: "Testing (leave as is)", pick: true },
-        { label: "Test users: Add users", value: "{testUserEmail|<Google account you'll test with>}", key: "testUserEmail", ask: "Which Google account will you sign in with to test? I'll add it to the table." },
+        { label: "Test users: Add users", value: "{testUserEmail|<Google account you'll test with>}", key: "testUserEmail", ask: "Which Google account will you test with?" },
       ],
       substeps: ["Under Test users, click Add users, paste the email from the table, then click Save."],
     },
@@ -89,7 +89,7 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       form: [
         { label: "Application type", value: "Web application", pick: true },
         { label: "Name", value: "{displayAppName} web client" },
-        { label: "Authorized redirect URIs", value: "{redirectUrl}", key: "redirectUrl", ask: "What's the callback (redirect) URL from your Composio auth config for this app? Paste it here and I'll add it to the table." },
+        { label: "Authorized redirect URIs", value: "{redirectUrl}", key: "redirectUrl", ask: "Paste the redirect URL from your Composio auth config." },
       ],
       substeps: [
         "Click Create client and fill in the fields from the table.",
@@ -116,7 +116,7 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       actionLabel: "Open Slack apps",
       form: [
         { label: "App name", value: "{appName}", key: "appName" },
-        { label: "Redirect URL", value: "{redirectUrl}", key: "redirectUrl", ask: "What's the callback (redirect) URL from your Composio auth config for this app? Paste it here and I'll add it to the table." },
+        { label: "Redirect URL", value: "{redirectUrl}", key: "redirectUrl", ask: "Paste the redirect URL from your Composio auth config." },
         { label: "Pick a workspace", value: "Your development workspace", pick: true },
       ],
       detail: "Create the Slack app in your development workspace. Composio Agent can create it from a manifest that already has your scopes and redirect URL.",
@@ -141,7 +141,7 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       url: "https://api.slack.com/apps",
       detail: "Add your redirect URL and the scopes selected below. If Composio Agent created the app from a manifest, these are already set: just check them.",
       form: [
-        { label: "Redirect URLs", value: "{redirectUrl}", key: "redirectUrl", ask: "What's the callback (redirect) URL from your Composio auth config for this app? Paste it here and I'll add it to the table." },
+        { label: "Redirect URLs", value: "{redirectUrl}", key: "redirectUrl", ask: "Paste the redirect URL from your Composio auth config." },
         { label: "Bot Token Scopes", value: "The scopes selected below", pick: true },
       ],
       substeps: ["Open your app, then OAuth & Permissions.", "Add the values from the table, then save. Add user scopes only if you need them."],
@@ -161,9 +161,9 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       form: [
         { label: "Name", value: "{displayAppName}" },
         { label: "Type", value: "Public (OAuth)", pick: true },
-        { label: "Redirect URIs", value: "{redirectUrl}", key: "redirectUrl", ask: "What's the callback (redirect) URL from your Composio auth config for this app? Paste it here and I'll add it to the table." },
+        { label: "Redirect URIs", value: "{redirectUrl}", key: "redirectUrl", ask: "Paste the redirect URL from your Composio auth config." },
         { label: "Installable in", value: "Any workspace", pick: true },
-        { label: "Website", value: "{homepageUrl|<your website>}", key: "homepageUrl", ask: "What's your company or product website? Notion shows it on the install screen." },
+        { label: "Website", value: "{homepageUrl|<your website>}", key: "homepageUrl", ask: "What's your product's website?" },
         { label: "Privacy policy URL", value: "{privacyUrl|<your privacy policy URL>}", key: "privacyUrl", ask: "What's the URL of your privacy policy?" },
         { label: "Terms of use URL", value: "{termsUrl|<your terms of use URL>}", key: "termsUrl", ask: "What's the URL of your terms of use?" },
         { label: "Support email", value: "{supportEmail|<your support email>}", key: "supportEmail", ask: "Which email should users contact for support?" },
@@ -195,7 +195,7 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       detail: "Tick the scopes selected below, then add your redirect URL.",
       form: [
         { label: "Scopes", value: "The scopes selected below", pick: true },
-        { label: "Redirect URLs", value: "{redirectUrl}", key: "redirectUrl", ask: "What's the callback (redirect) URL from your Composio auth config for this app? Paste it here and I'll add it to the table." },
+        { label: "Redirect URLs", value: "{redirectUrl}", key: "redirectUrl", ask: "Paste the redirect URL from your Composio auth config." },
       ],
       substeps: ["Under Configuration, open Scopes and tick the scopes from the table.", "Under Outside Canva, open Redirect URLs and add the URL from the table."],
     },
@@ -219,8 +219,8 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
     i4: { substeps: ["Open App settings, then Basic.", "Connect your business portfolio.", "Complete Business Verification."] },
     i5: {
       form: [
-        { label: "OAuth redirect URIs", value: "{redirectUrl}", key: "redirectUrl", ask: "What's the callback (redirect) URL from your Composio auth config for this app? Paste it here and I'll add it to the table." },
-        { label: "Deauthorize callback URL", value: "{deauthUrl|<your deauthorize callback URL>}", key: "deauthUrl", ask: "Which URL should Meta call when someone removes your app? (Your deauthorize callback.)" },
+        { label: "OAuth redirect URIs", value: "{redirectUrl}", key: "redirectUrl", ask: "Paste the redirect URL from your Composio auth config." },
+        { label: "Deauthorize callback URL", value: "{deauthUrl|<your deauthorize callback URL>}", key: "deauthUrl", ask: "Which URL should Meta call when someone removes your app?" },
         { label: "Data deletion request URL", value: "{dataDeletionUrl|<your data deletion URL>}", key: "dataDeletionUrl", ask: "Which URL handles data deletion requests from Meta?" },
       ],
       substeps: ["Under App roles, add a public professional Instagram account as a tester.", "Open Set up Instagram business login and paste the values from the table."],

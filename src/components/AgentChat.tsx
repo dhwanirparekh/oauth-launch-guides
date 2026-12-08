@@ -103,9 +103,9 @@ export function AgentChat({ guide, done, autoSend, ask, onAnswer, context, onDon
   // Only a plain yes or no is taken as is; anything longer ("not sure", "no idea, what does that mean?") goes to Claude.
   const yesNo = (v: string) => (/^(y|yes|yeah|yep|sure|correct)[.!]?$/i.test(v.trim()) ? "yes" : /^(n|no|nope)[.!]?$/i.test(v.trim()) ? "no" : null);
   const checkAnswer = (key: string, v: string) =>
-    key.startsWith("q_") ? (yesNo(v) ? null : "Just yes or no is enough. Which is it?")
-    : /email/i.test(key) ? (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? null : "That doesn't look like an email address. What should I use?")
-    : /url/i.test(key) ? (/^https?:\/\/\S+$/.test(v) ? null : "That doesn't look like a full URL (starting with https://). What should I use?")
+    key.startsWith("q_") ? (yesNo(v) ? null : "Yes or no?")
+    : /email/i.test(key) ? (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? null : "That's not an email. Try again?")
+    : /url/i.test(key) ? (/^https?:\/\/\S+$/.test(v) ? null : "Needs a full https:// URL. Try again?")
     : null;
 
   async function send(text: string, opts: Omit<AgentRequest, "id" | "text"> = {}) {
@@ -139,7 +139,7 @@ export function AgentChat({ guide, done, autoSend, ask, onAnswer, context, onDon
         v = value;
         if (!pending.key.startsWith("q_")) {
           onAnswer?.(pending.key, v);
-          setMsgs((cur) => [...cur, { role: "assistant", content: `Got it: **${v}**. I've added it to the table as **${pending.label}**, ready to copy.` }]);
+          setMsgs((cur) => [...cur, { role: "assistant", content: `Added ✓` }]);
           setPending(null);
           return;
         }
@@ -147,12 +147,12 @@ export function AgentChat({ guide, done, autoSend, ask, onAnswer, context, onDon
       if (pending.key.startsWith("q_")) {
         const a = yesNo(v)!;
         onAnswer?.(pending.key, a);
-        setMsgs((cur) => [...cur, { role: "assistant", content: `Got it (${a}). I've updated **Before you start** to match.` }]);
+        setMsgs((cur) => [...cur, { role: "assistant", content: `Updated ✓` }]);
         setPending(null);
         return;
       }
       onAnswer?.(pending.key, v);
-      setMsgs((cur) => [...cur, { role: "assistant", content: `Thanks. I've added it to the table as **${pending.label}**, ready to copy. I'll reuse it in later steps.` }]);
+      setMsgs((cur) => [...cur, { role: "assistant", content: `Added ✓` }]);
       setPending(null);
       return;
     }

@@ -151,7 +151,7 @@ const SUBMIT_GUIDE: Anthropic.Beta.BetaTool = {
                   properties: {
                     external: { type: "boolean" }, internal: { type: "boolean" },
                     scopes: { type: "array", items: { type: "string", enum: ["sensitive", "restricted"] } },
-                    ask: { type: "object", properties: { key: { type: "string", description: "Short id starting with q_" }, question: { type: "string" } }, required: ["key", "question"] },
+                    ask: { type: "object", properties: { key: { type: "string", description: "Short id starting with q_" }, question: { type: "string", description: "One short question, max 10 words, e.g. 'Will people outside your org sign in?'" } }, required: ["key", "question"] },
                   },
                 },
               },

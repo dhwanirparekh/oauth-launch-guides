@@ -358,8 +358,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const [chatOpenSignal, setChatOpenSignal] = useState(0);
   useEffect(() => {
     if (!nextMissing || chatAsk?.key === nextMissing.key) return;
-    const lead = focusStep ? `To fill in **${nextMissing.label}** on "${focusStep.title}": ` : "";
-    setChatAsk((p) => ({ id: (p?.id ?? 0) + 1, key: nextMissing.key!, label: nextMissing.label, question: lead + nextMissing.ask!,
+    setChatAsk((p) => ({ id: (p?.id ?? 0) + 1, key: nextMissing.key!, label: nextMissing.label, question: nextMissing.ask!,
       // What the developer already told us, so replies like "same" can be resolved.
       known: Object.fromEntries(Object.entries(vars).filter(([k, v]) => !k.startsWith("q_") && v).map(([k, v]) => [VAR_LABEL[k] ?? k, v])) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
