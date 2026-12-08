@@ -9,7 +9,7 @@ const r = (text: string, externalOnly = false): StepNote => ({ kind: "watch", te
 
 export const STEP_NOTES: Record<string, Record<string, StepNote[]>> = {
   gmail: {
-    g4: [
+    g11: [
       p("A public homepage and privacy policy on a domain you own.", true),
       r("The homepage can't be a redirect, a short link or behind a login, and the privacy policy link must match the consent screen's.", true),
     ],

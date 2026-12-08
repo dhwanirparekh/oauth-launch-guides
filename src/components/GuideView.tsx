@@ -652,7 +652,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           <div className="flex items-center gap-2 shrink-0">
             {run ? (
               <a className="btn btn-ghost" href={run.t(auto!.open.url)} target="_blank" rel="noreferrer">{auto!.open.label} ↗</a>
-            ) : s.url && <a className="btn btn-ghost" href={s.url} target="_blank" rel="noreferrer">{s.actionLabel ?? "Open page"} ↗</a>}
+            ) : s.url && <a className="btn btn-ghost" href={fill(s.url, tmplValues)} target="_blank" rel="noreferrer">{s.actionLabel ?? "Open page"} ↗</a>}
             <button onClick={() => toggleDone(s.id)} className={`btn ${isDone ? "!bg-[#22c55e]/15 !border-[#22c55e]/50 !text-[#22c55e] border" : "btn-ghost"}`}>{isDone ? "✓ Done" : "Mark done"}</button>
           </div>
         </div>
@@ -668,7 +668,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             ))}
           </ol>
         )}
-        {!s.substeps?.length && s.uiLabels && s.uiLabels.length > 0 && (
+        {!automationFor(s) && !s.substeps?.length && s.uiLabels && s.uiLabels.length > 0 && (
           <div className="flex flex-wrap items-center gap-1">
             <span className="text-[12px] text-faint mr-1">Look for:</span>
             {s.uiLabels.map((l) => <span key={l} className="chip border-line-strong text-fg">{l}</span>)}

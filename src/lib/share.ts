@@ -25,7 +25,7 @@ export function guideToMarkdown(g: Guide): string {
   if (r.irreversibleChoices.length) { L.push(`## Irreversible choices`); r.irreversibleChoices.forEach((x) => L.push(`- ${x}`)); L.push(""); }
   L.push(`## Steps`);
   g.steps.forEach((s, i) => {
-    L.push(`${i + 1}. **${s.title}** (${s.requirement}, ${s.owner})${s.url ? ` ${s.url}` : ""}`);
+    L.push(`${i + 1}. **${s.title}** (${s.requirement}, ${s.owner})${s.url ? ` ${s.url.replace("?project={projectId|}", "")}` : ""}`);
     L.push(`   ${s.detail}`);
     L.push(`   Expected: ${s.expected}`);
     if (s.irreversible) L.push(`   ⚠ ${s.irreversible}`);

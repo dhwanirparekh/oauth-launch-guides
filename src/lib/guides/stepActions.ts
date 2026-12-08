@@ -38,11 +38,30 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
         result: "Gmail API enabled in {projectId}",
       },
     },
-    g4: {
-      actionLabel: "Open Branding & Audience",
+    g11: {
+      actionLabel: "Open Google Auth Platform",
       manualReason: "Google has no public API for the consent screen, scopes or OAuth clients (outside IAP), so this stays in the console.",
-      detail: "Fill in the consent screen details and choose who can sign in.",
-      substeps: ["Branding: enter the app name, user support email and developer contact email.", "Audience: choose External.", "Leave the publishing status as Testing for now.", "Under Test users, add your own Google account."],
+      detail: "Google won't open Branding, Audience or Clients until you run its Get started setup for the project.",
+      automation: {
+        fields: [{ key: "appName", label: "App name", default: "{suggestedAppName}", hint: "Shown on the consent screen. Don't include Google or other brand names." }],
+        open: { label: "Open Google Auth Platform", url: "https://console.cloud.google.com/auth/overview?project={projectId|}" },
+        howTo: [
+          "Click Open Google Auth Platform above. It says Google Auth Platform not configured yet. Click Get started.",
+          "App information: enter {appName} as the App name, and pick your email (or a Google Group you manage) as the User support email. Click Next.",
+          "Audience: choose External, then Next. Choose Internal only if everyone who connects is in your Google Workspace organization. Don't pick Personal: it can't be undone.",
+          "Contact information: enter the email where Google should send notices about the project. Click Next.",
+          "Finish: agree to the Google API Services User Data Policy, then click Create.",
+          "When the overview shows your app, mark this step done.",
+        ],
+        result: "Google Auth Platform set up for {appName}",
+        produces: ["appName"],
+      },
+    },
+    g4: {
+      actionLabel: "Open Audience",
+      manualReason: "Google has no public API for the consent screen, scopes or OAuth clients (outside IAP), so this stays in the console.",
+      detail: "Keep the app in Testing for now and list who may sign in, starting with you.",
+      substeps: ["Check that Publishing status says Testing. Leave it that way for now.", "Under Test users, click Add users.", "Enter your own Google account (and anyone else testing), then click Save."],
     },
     g5: {
       actionLabel: "Open Data Access",
