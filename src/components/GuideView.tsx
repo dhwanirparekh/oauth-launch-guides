@@ -633,12 +633,17 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {agentDoable && s.agentCan && <span className="text-[12.5px] text-muted flex-1 min-w-[200px]">{s.agentCan}</span>}
-          <span className="flex-1" />
+          {agentDoable && s.agentCan ? (
+            <span className="text-[12.5px] text-muted flex-1 min-w-[200px] max-w-[560px]">
+              <span className="text-fg">Composio Agent can do this.</span> {s.agentCan}{s.agentNeeds && <> <span className="text-faint">Needs:</span> {s.agentNeeds}</>}
+            </span>
+          ) : s.manualReason ? (
+            <span className="text-[12.5px] text-muted flex-1 min-w-[200px] max-w-[560px]"><span className="text-fg">Manual step.</span> {s.manualReason}</span>
+          ) : null}
           {agentDoable ? (
-            <button className="btn btn-primary" onClick={() => askAgent(s, "do")}>✦ Let Composio Agent do it</button>
+            <button className="btn btn-primary ml-auto" onClick={() => askAgent(s, "do")}>✦ Let Composio Agent do it</button>
           ) : (
-            <button className="btn btn-ghost" onClick={() => askAgent(s, "walk")}>✦ Walk me through it</button>
+            <button className="btn btn-ghost ml-auto" onClick={() => askAgent(s, "walk")}>✦ Walk me through it</button>
           )}
         </div>
       </section>
@@ -739,7 +744,7 @@ function FloatingChat({ guide, done, nextStep, onDone, context, request, onShowS
     onShowStep(step);
     const req: Omit<AgentRequest, "id"> = kind === "do"
       ? { mode: "step", stepId: step.id, display: `Do it: ${step.title}`, text: `Do step ${step.id} ("${step.title}") for me: ${step.agentCan ?? step.detail}` + (step.agentCommands?.length
-        ? ` You can't sign in to the user's Google account from here, so hand over the exact commands as copy-ready outputs, with placeholders filled from what you know (pick a sensible project id from the app name): ${step.agentCommands.join(" ; ")}. In "You do", say to run them after \`gcloud auth login\`.`
+        ? ` You can't sign in to the user's account from here, so hand over the exact commands as copy-ready outputs, with placeholders filled from what you know (for example a project id or app name based on the app, and the selected scopes): ${step.agentCommands.join(" ; ")}. If a manifest or config file is needed, include it as an output too. In "You do", say what to grant first: ${step.agentNeeds ?? "the one-time sign-in"}.`
         : "") }
       : kind === "stuck"
       ? { display: `I'm stuck on: ${step.title}`, text: `I'm stuck on step ${step.id} ("${step.title}"). Ask me for the exact error or symptom if you need it, otherwise give the most likely cause and the fix, using the guide's troubleshooting entries.` }

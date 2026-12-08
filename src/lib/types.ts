@@ -27,6 +27,10 @@ export interface Step {
   substeps?: string[];
   /** CLI commands Composio Agent can run (or hand over) for this step. */
   agentCommands?: string[];
+  /** One-time access the agent needs to automate this step (e.g. "Your Google sign-in via gcloud auth login"). */
+  agentNeeds?: string;
+  /** Why this step stays manual, when the provider has no API for it. */
+  manualReason?: string;
   /** Exact console labels the developer will see, where verified. */
   uiLabels?: string[];
   dependsOn?: string[];

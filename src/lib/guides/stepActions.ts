@@ -2,7 +2,7 @@ import type { Step } from "../types";
 
 // Per-step presentation for the library guides: a button named for the page it opens, numbered
 // sub-steps instead of "A → B → C" paths, and which steps Composio Agent can do itself.
-type StepAction = Partial<Pick<Step, "actionLabel" | "substeps" | "detail" | "owner" | "agentCan" | "agentCommands" | "url">>;
+type StepAction = Partial<Pick<Step, "actionLabel" | "substeps" | "detail" | "owner" | "agentCan" | "agentCommands" | "agentNeeds" | "manualReason" | "url">>;
 
 export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
   gmail: {
@@ -12,6 +12,7 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       substeps: ["Open the New Project page.", "Enter a project name, for example your app's name.", "Pick an organization or location if asked.", "Click Create and wait for it to appear in the project picker."],
       owner: "agent+developer",
       agentCan: "Create the project for you with the Google Cloud CLI (Resource Manager API), using your Google sign-in.",
+      agentNeeds: "Your Google sign-in on your machine (gcloud auth login), once.",
       agentCommands: ["gcloud projects create <project-id> --name=\"<app name>\"", "gcloud config set project <project-id>"],
     },
     g3: {
@@ -20,20 +21,24 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       substeps: ["Make sure your new project is selected at the top of the console.", "On the Gmail API page, click Enable.", "Wait until the page shows API enabled."],
       owner: "agent+developer",
       agentCan: "Enable the Gmail API for you with the Google Cloud CLI (Service Usage API), using your Google sign-in.",
+      agentNeeds: "Your Google sign-in on your machine (gcloud auth login), once.",
       agentCommands: ["gcloud services enable gmail.googleapis.com --project=<project-id>"],
     },
     g4: {
       actionLabel: "Open Branding & Audience",
+      manualReason: "Google has no public API for the consent screen, scopes or OAuth clients (outside IAP), so this stays in the console.",
       detail: "Fill in the consent screen details and choose who can sign in.",
       substeps: ["Branding: enter the app name, user support email and developer contact email.", "Audience: choose External.", "Leave the publishing status as Testing for now.", "Under Test users, add your own Google account."],
     },
     g5: {
       actionLabel: "Open Data Access",
+      manualReason: "Google has no public API for the consent screen, scopes or OAuth clients (outside IAP), so this stays in the console.",
       detail: "Add only the scopes selected below. Restricted scopes show in their own section.",
       substeps: ["Click Add or remove scopes.", "Search for or paste each scope selected below and tick it.", "Click Update, then Save."],
     },
     g6: {
       actionLabel: "Create OAuth client",
+      manualReason: "Google has no public API for the consent screen, scopes or OAuth clients (outside IAP), so this stays in the console.",
       detail: "Create the client ID and secret your app (or Composio) uses for sign-in.",
       substeps: [
         "Click Create client and choose Web application.",
@@ -59,13 +64,17 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
   slack: {
     s2: {
       actionLabel: "Open Slack apps",
-      detail: "Create the Slack app in your development workspace.",
+      detail: "Create the Slack app in your development workspace. Composio Agent can create it from a manifest that already has your scopes and redirect URL.",
+      owner: "agent+developer",
+      agentCan: "Create the app from a manifest with your selected scopes and redirect URL (apps.manifest.create), which also covers the next step.",
+      agentNeeds: "An app configuration token from your Slack apps page (Your App Configuration Tokens → Generate), once.",
+      agentCommands: ["curl -X POST https://slack.com/api/apps.manifest.create -H \"Authorization: Bearer <config-token>\" --data-urlencode manifest@manifest.json"],
       substeps: ["Click Create New App.", "Choose From scratch (or From a manifest).", "Name the app and pick your development workspace."],
     },
     s3: {
       actionLabel: "Open OAuth & Permissions",
       url: "https://api.slack.com/apps",
-      detail: "Add your redirect URL and the scopes selected below.",
+      detail: "Add your redirect URL and the scopes selected below. If Composio Agent created the app from a manifest, these are already set: just check them.",
       substeps: ["Open your app, then OAuth & Permissions.", "Under Redirect URLs, add your HTTPS callback. For Composio, use the callback URL shown in your auth config.", "Under Bot Token Scopes, add the scopes selected below. Add user scopes only if you need them.", "Save changes."],
     },
     s4: {
@@ -78,6 +87,7 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
   notion: {
     n2: {
       actionLabel: "Open Notion integrations",
+      manualReason: "Notion has no API for creating public connections, so this is done on the integrations page.",
       detail: "Create a public connection that uses OAuth.",
       substeps: ["Create a new connection and give it a name.", "Choose OAuth.", "Paste your redirect URIs.", "Set Installable in to Any workspace."],
     },
@@ -92,6 +102,7 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
     c1: { substeps: ["Open Account settings, then Login & security.", "Turn on multi-factor authentication."] },
     c2: {
       actionLabel: "Open Developer Portal",
+      manualReason: "Canva has no API for creating apps, so this is done in the Developer Portal.",
       detail: "Create the app and choose who can use it.",
       substeps: ["In Your apps, click Create an app.", "For a public app, choose Anyone on Canva.", "Accept the Developer Terms."],
     },
@@ -107,6 +118,7 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
     i2: { actionLabel: "Open Meta for Developers" },
     i3: {
       actionLabel: "Create Meta app",
+      manualReason: "Meta has no public API for creating apps, so this is done in the App Dashboard.",
       detail: "Create a Business-type app and add the Instagram product.",
       substeps: ["Click Create app, choose Other, then Business.", "Add the Instagram product and click Set up.", "Check that API setup with Instagram login was added."],
     },
