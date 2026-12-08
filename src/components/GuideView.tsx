@@ -282,14 +282,14 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   // Only the faster paths that still apply: an "internal" option is moot once the guide is set for your own team.
   const alts = guide.alternatives.filter((a) => !(/internal/i.test(a.name) && isInternalAudience(audience ?? "")));
   const altList = (withActions = false) => (
-    <div className="card divide-y divide-line text-[13px] max-w-[720px]">
+    <div className="grid gap-3 text-[13px] max-w-[720px] sm:grid-cols-2">
       {alts.map((a) => {
         const managed = /composio/i.test(a.name);
         const internalAlt = /internal/i.test(a.name);
         // Every card gets a docs link; Composio-managed falls back to Composio's own explainer.
         const learn = a.url || (managed ? "https://docs.composio.dev/docs/authentication/custom-app-vs-managed-app" : undefined);
         return (
-          <div key={a.name} className="p-3 flex flex-col gap-2">
+          <div key={a.name} className="card p-3 flex flex-col gap-2">
             <div>
               <div className="font-medium">{a.name}</div>
               <div className="text-muted text-[12.5px] mt-0.5">{a.summary}</div>
@@ -298,14 +298,14 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
               <div><dt className="label !text-[10.5px] mb-0.5">Best for</dt><dd className="text-fg">{a.when}</dd></div>
               <div><dt className="label !text-[10.5px] mb-0.5">Trade-off</dt><dd className="text-fg">{a.limitations}</dd></div>
             </dl>
+            {withActions && internalAlt && <div className="text-[12px] text-faint">You chose {audience || "external customers"} on the first screen. Switching updates the steps and prerequisites.</div>}
             {(learn || (withActions && (managed || internalAlt))) && (
-              <div className="flex flex-wrap items-center gap-3 mt-0.5">
+              <div className="flex flex-wrap items-center gap-3 mt-auto pt-1">
                 {withActions && managed && <a className="btn btn-ghost !py-1 text-[12.5px]" href="https://platform.composio.dev" target="_blank" rel="noreferrer">Use Composio managed auth ↗</a>}
                 {withActions && internalAlt && <button className="btn btn-ghost !py-1 text-[12.5px]" onClick={() => switchAudience(INTERNAL_AUDIENCE)}>Switch this guide to my own team</button>}
                 {learn && <a className="link text-[12.5px] text-muted" href={learn} target="_blank" rel="noreferrer">Learn more ↗</a>}
               </div>
             )}
-            {withActions && internalAlt && <div className="text-[12px] text-faint">You chose {audience || "external customers"} on the first screen. Switching updates the steps and prerequisites.</div>}
           </div>
         );
       })}
