@@ -11,6 +11,8 @@ import { GuideView } from "./GuideView";
 
 type LogItem = { kind: "status" | "note" | "search" | "fetch" | "sources" | "error"; text: string; items?: { url: string; title: string }[] };
 
+const STAGES = ["Finding the developer docs", "Reading the OAuth and scope docs", "Working out scopes and review rules", "Writing your setup steps"];
+
 export function InvestigateRun() {
   const sp = useSearchParams();
   const q = sp.get("q") ?? "";
@@ -73,6 +75,8 @@ export function InvestigateRun() {
 
   const searches = log.filter((l) => l.kind === "search").length;
   const pages = log.filter((l) => l.kind === "fetch").length;
+  // Rough stage from what the research has done so far (search, read, then write up).
+  const stage = pages >= 6 || elapsed > 100 ? 3 : pages >= 3 ? 2 : pages > 0 || searches > 1 ? 1 : 0;
 
   const Log = (
     <ol className="flex flex-col gap-2 text-[13px]">
@@ -114,22 +118,42 @@ export function InvestigateRun() {
       <div className="label mb-2">Live investigation</div>
       <h1 className="text-[24px] font-semibold">{q}</h1>
       {intent && <p className="text-muted mt-1">Use case: {intent}</p>}
-      <div className="card p-5 mt-6">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            {running && <span className="w-2 h-2 rounded-full bg-accent pulse" />}
-            <span className="font-medium">{running ? "Composio Agent is researching official docs…" : error ? "Investigation stopped" : "Starting…"}</span>
+      <div className="card p-6 mt-6">
+        {error ? (
+          <div className="font-medium">Investigation stopped</div>
+        ) : (
+          <div className="flex flex-col items-center text-center py-4">
+            {/* A calm loader instead of the raw log: rings ripple out while the stages tick along. */}
+            <div className="relative w-20 h-20 grid place-items-center">
+              <span className="ripple" /><span className="ripple r2" /><span className="ripple r3" />
+              <span className="relative w-11 h-11 rounded-full bg-raised border border-line-strong grid place-items-center text-accent text-[18px]">✦</span>
+            </div>
+            <div className="font-medium mt-5">{STAGES[stage]}…</div>
+            <div className="text-[12px] text-muted mt-1">Composio Agent is building your guide from official docs. Usually 1–3 minutes.</div>
+            <div className="relative w-full max-w-[320px] h-1 rounded-full bg-raised overflow-hidden mt-5"><span className="sheen" /></div>
           </div>
-          <span className="text-[12px] text-muted font-mono">{elapsed}s · {searches} searches · {pages} pages</span>
+        )}
+        <ol className="flex flex-col gap-1.5 text-[13px] mt-5 max-w-[320px] mx-auto">
+          {STAGES.map((st, i) => (
+            <li key={st} className={`flex items-center gap-2 ${i < stage ? "text-muted" : i === stage && !error ? "text-fg" : "text-faint"}`}>
+              <span className="w-4 text-center">{i < stage ? <span className="text-ok">✓</span> : i === stage && !error ? <span className="pulse">●</span> : "○"}</span>
+              {st}
+            </li>
+          ))}
+        </ol>
+        <div className="mt-6 pt-4 border-t border-line">
+          <button className="text-[12.5px] text-muted hover:text-fg" onClick={() => setShowLog((v) => !v)}>
+            {showLog ? "▾ Hide" : "▸ See"} what it&apos;s doing <span className="font-mono text-faint">· {elapsed}s · {searches} searches · {pages} pages</span>
+          </button>
+          {showLog && <div className="mt-3">{log.length > 0 ? Log : <p className="text-muted text-[13px]">Finding the provider&apos;s developer docs…</p>}</div>}
         </div>
-        {log.length > 0 ? Log : <p className="text-muted text-[13px]">Finding the provider's developer docs…</p>}
-        {running && <p className="text-[12px] text-faint mt-4">Usually 1–3 minutes. Composio Agent reads docs only. It never signs in to consoles or creates accounts.</p>}
+        {running && <p className="text-[11.5px] text-faint mt-3">It reads docs only. It never signs in to consoles or creates accounts.</p>}
       </div>
       {error && (
         <div className="rounded-lg border border-bad/30 bg-bad-bg p-4 mt-4 text-[13px]">
           <div className="text-bad font-medium mb-1">Couldn't finish the guide</div>
           <p>{error.message}</p>
-          {log.length > 0 && <p className="text-muted mt-1">The partial research above is still useful as a starting point.</p>}
+          {log.length > 0 && <p className="text-muted mt-1">The partial research (under “See what it's doing”) is still useful as a starting point.</p>}
           <div className="flex gap-2 mt-3">
             {error.recoverable && <button className="btn btn-primary" onClick={run}>Try again</button>}
             <Link className="btn btn-ghost" href="/apps">Browse the library</Link>
