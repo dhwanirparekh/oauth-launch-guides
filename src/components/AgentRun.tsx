@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Automation, Step } from "@/lib/types";
 import { fill } from "@/lib/template";
 
-type Phase = "ready" | "signing" | "running" | "done";
+type Phase = "ready" | "account" | "signing" | "running" | "done";
 
 /**
  * Composio Agent running a step itself: confirm the pre-filled values, sign in once, watch it work,
@@ -20,13 +20,21 @@ export function AgentRun({ step, automation, values, isDone, onSave, onDone, onC
   const [phase, setPhase] = useState<Phase>(isDone ? "done" : "ready");
   const [shown, setShown] = useState(isDone ? automation.actions.length : 0);
   const [copied, setCopied] = useState<string | null>(null);
+  const acct = automation.account;
+  const [account, setAccount] = useState(acct ? values[acct.key] ?? "" : "");
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const orgFlag = automation.choice && choice === 1 ? " --organization=<your-org-id>" : "";
-  const all: Record<string, string> = { ...values, ...form, orgFlag };
+  const all: Record<string, string> = {
+    ...values, ...form, orgFlag,
+    ...(acct ? { [acct.key]: account } : {}),
+    account: automation.choice ? automation.choice.options[choice].replace(/^Personal (.*)$/, "personal account, no organization") : "",
+  };
   const t = (s: string) => fill(s, all);
 
+  // The sign-in first asks which account (pre-filled if you signed in before), then runs.
+  const start = () => (acct && !account ? setPhase("account") : run());
   const run = () => {
     setPhase("signing");
     const n = automation.actions.length;
@@ -77,11 +85,30 @@ export function AgentRun({ step, automation, values, isDone, onSave, onDone, onC
               </div>
             )}
           </div>
-          <button className="btn btn-primary self-start" onClick={run}>{automation.signIn} and run →</button>
+          {acct && account && (
+            <div className="flex items-center gap-2">
+              <span className="text-muted w-[110px] shrink-0">{acct.label}</span>
+              <span>{account}</span>
+              <button className="link text-[12px]" onClick={() => { setAccount(""); setPhase("account"); }}>Switch</button>
+            </div>
+          )}
+          <button className="btn btn-primary self-start" onClick={start}>{automation.signIn} and run →</button>
         </>
       )}
 
-      {phase === "signing" && <div className="pulse text-muted">Waiting for {automation.signIn.replace(/^Sign in with |^Connect /, "")} sign-in…</div>}
+      {phase === "account" && acct && (
+        <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (account.trim()) run(); }}>
+          <div className="font-medium">{automation.signIn}</div>
+          <label className="text-muted text-[12.5px]">Which {acct.label.toLowerCase()} should this go into?</label>
+          <input className="input text-[13px]" autoFocus placeholder={acct.placeholder} value={account} onChange={(e) => setAccount(e.target.value)} />
+          <div className="flex gap-2">
+            <button className="btn btn-primary" disabled={!account.trim()}>Continue</button>
+            <button type="button" className="btn btn-ghost" onClick={() => setPhase("ready")}>Back</button>
+          </div>
+        </form>
+      )}
+
+      {phase === "signing" && <div className="pulse text-muted">Signing in{account ? ` as ${account}` : ""}…</div>}
 
       {(phase === "running" || phase === "done") && (
         <ul className="flex flex-col gap-1.5">
@@ -101,10 +128,18 @@ export function AgentRun({ step, automation, values, isDone, onSave, onDone, onC
         <div className="rounded-md bg-[#22c55e]/10 border border-[#22c55e]/40 px-3 py-2">
           <span className="text-[#22c55e]">✓</span> <span className="font-medium">{t(automation.result)}</span>
           <div className="text-[12px] text-muted mt-0.5">Step marked done{automation.produces?.length ? ". Later steps use this automatically." : "."}</div>
+          {automation.link && (
+            <div className="mt-1.5 text-[12.5px]">
+              <a className="link" href={t(automation.link.url)} target="_blank" rel="noreferrer">{automation.link.label} ↗</a>
+              <span className="text-faint"> · It won&apos;t be there yet: this run was simulated.</span>
+            </div>
+          )}
         </div>
       )}
 
-      <p className="text-[11.5px] text-faint">Demo: the sign-in and run are simulated, so nothing is created in your account. To do it for real, run the commands below.</p>
+      <div className="rounded-md border border-warn/40 bg-warn-bg px-2.5 py-1.5 text-[12px] text-warn">
+        Simulated for the demo: no real sign-in happens and nothing is created in your account. To do it for real, run the commands under &ldquo;Prefer to run it yourself?&rdquo;.
+      </div>
 
       <details className="text-[12.5px]">
         <summary className="cursor-pointer text-muted hover:text-fg">Prefer to run it yourself?</summary>

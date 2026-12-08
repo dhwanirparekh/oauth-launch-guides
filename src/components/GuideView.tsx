@@ -195,7 +195,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     st.automation ?? (st.agentCommands?.length && st.owner !== "developer"
       ? { signIn: `Sign in to ${guide.provider}`, actions: st.agentCommands.map((c) => `Running ${c.split(" ").slice(0, 3).join(" ")}`), result: `${st.title}: done` }
       : undefined);
-  const VAR_LABEL: Record<string, string> = { projectId: "Project ID", appName: "App name" };
+  const VAR_LABEL: Record<string, string> = { projectId: "Project ID", appName: "App name", googleAccount: "Google account", slackWorkspace: "Slack workspace" };
   const worst = chosen.some((c) => c.sensitivity === "restricted") ? "restricted" : chosen.some((c) => c.sensitivity === "sensitive") ? "sensitive" : chosen.length ? "basic" : null;
 
   const past = profile.pastIntegrations.filter((s) => s !== guide.id);
@@ -737,7 +737,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           {Object.keys(vars).length > 0 && (
             <div className="flex flex-col gap-1 mb-3">
               {Object.entries(vars).map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-3 text-[13px]"><span className="text-muted">{VAR_LABEL[k] ?? k}</span><span className="font-mono text-[12px] truncate">{v}</span></div>
+                <div key={k} className="flex justify-between gap-3 text-[13px]"><span className="text-muted whitespace-nowrap">{VAR_LABEL[k] ?? k}</span><span className="font-mono text-[12px] truncate min-w-0">{v}</span></div>
               ))}
             </div>
           )}

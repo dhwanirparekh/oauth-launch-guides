@@ -66,6 +66,10 @@ export interface Automation {
   result: string;
   /** Saved values that later steps reuse. */
   produces?: string[];
+  /** The account the sign-in picks (saved and shown under Your setup), e.g. a Google account or Slack workspace. */
+  account?: { key: string; label: string; placeholder: string };
+  /** Where to find the result in the provider's console. */
+  link?: { label: string; url: string };
   /** Copy-ready files for running it yourself, e.g. a manifest. */
   files?: { name: string; content: string }[];
 }
