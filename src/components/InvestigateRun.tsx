@@ -168,14 +168,6 @@ export function InvestigateRun() {
             <div className="relative w-full max-w-[320px] h-1 rounded-full bg-raised overflow-hidden mt-5"><span className="sheen" /></div>
           </div>
         )}
-        <ol className="flex flex-col gap-1.5 text-[13px] mt-5 max-w-[320px] mx-auto">
-          {STAGES.map((st, i) => (
-            <li key={st} className={`flex items-center gap-2 ${i < stage ? "text-muted" : i === stage && !error ? "text-fg" : "text-faint"}`}>
-              <span className="w-4 text-center">{i < stage ? <span className="text-ok">✓</span> : i === stage && !error ? <span className="pulse">●</span> : "○"}</span>
-              {st}
-            </li>
-          ))}
-        </ol>
         <div className="mt-6 pt-4 border-t border-line">
           <button className="text-[12.5px] text-muted hover:text-fg" onClick={() => setShowLog((v) => !v)}>
             {showLog ? "▾ Hide" : "▸ See"} what it’s doing <span className="font-mono text-faint">· {elapsed}s · {searches} searches · {pages} pages</span>
