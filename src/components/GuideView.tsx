@@ -15,6 +15,7 @@ import { encodeGuide, guideToMarkdown } from "@/lib/share";
 import { AppIcon, DifficultyMeter, KindBadge, Section, SensBadge } from "./ui";
 import { AgentChat, type AgentAsk, type AgentRequest, type AgentStatus } from "./AgentChat";
 import { recordOpened } from "@/lib/history";
+import { TOOLKITS } from "@/lib/guides/toolkits";
 import { AgentRun, buildRun } from "./AgentRun";
 import { FormTable } from "./FormTable";
 import { fill, suggestId } from "@/lib/template";
@@ -37,6 +38,7 @@ const STAGE_LABEL: Record<Step["stage"], string> = {
 
 // Conditional steps that only matter when people outside your own team/workspace connect.
 const EXTERNAL_ONLY = /production|public|beyond your 100|other workspaces|accounts you don't own|marketplace|release|customers/i;
+const INTERNAL_AUDIENCE = "My own team / company";
 const isInternalAudience = (a: string) => /just me|own team|team \/ company/i.test(a);
 
 /** The step where scopes are actually entered in the provider's console (e.g. Gmail "Add scopes under Data Access"). */
@@ -115,7 +117,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const [audience, setAudience] = useState<string | null>(null);
   useEffect(() => setAudience(new URLSearchParams(window.location.search).get("audience") || localStorage.getItem("olg.audience") || ""), []);
   // Each setup (app + who connects) keeps its own progress and values, so a new audience starts fresh.
-  const setupId = audience ? `${guide.id}@${audience.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}` : guide.id;
+  const setupIdFor = (a: string) => (a ? `${guide.id}@${a.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}` : guide.id);
+  const setupId = setupIdFor(audience ?? "");
   const progressKey = audience === null ? "" : `olg.progress.${setupId}`;
   useEffect(() => { if (audience !== null) setOwnApp(localStorage.getItem(`olg.ownApp.${setupId}`) === "1" || !!localStorage.getItem(`olg.progress.${setupId}`)?.includes('"')); }, [audience, setupId]);
   const chooseOwnApp = (yes: boolean) => { setOwnApp(yes); if (yes) localStorage.setItem(`olg.ownApp.${setupId}`, "1"); else localStorage.removeItem(`olg.ownApp.${setupId}`); };
@@ -283,20 +286,54 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
 
   const r = guide.readiness;
   // Faster paths than your own OAuth app, as a scannable list: what it is, when it fits, what you give up.
-  const altList = () => (
-    <div className="card divide-y divide-line text-[13px]">
-      {guide.alternatives.map((a) => (
-        <div key={a.name} className="p-3 grid sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)] gap-x-4 gap-y-1.5">
-          <div>
-            <div className="font-medium">{a.name}</div>
-            <div className="text-muted text-[12.5px] mt-0.5">{a.summary}</div>
+  const altList = (withActions = false) => (
+    <div className="card divide-y divide-line text-[13px] max-w-[720px]">
+      {guide.alternatives.map((a) => {
+        const managed = /composio/i.test(a.name);
+        const internalAlt = /internal/i.test(a.name);
+        const docs = TOOLKITS[guide.id]?.source;
+        return (
+          <div key={a.name} className="p-3.5 flex flex-col gap-2">
+            <div>
+              <div className="font-medium">{a.name}</div>
+              <div className="text-muted text-[12.5px] mt-0.5">{a.summary}</div>
+            </div>
+            <dl className="grid grid-cols-[84px_1fr] gap-x-3 gap-y-1 text-[12.5px]">
+              <dt className="text-faint">Best for</dt><dd>{a.when}</dd>
+              <dt className="text-faint">Trade-off</dt><dd className="text-muted">{a.limitations}</dd>
+            </dl>
+            {withActions && managed && (
+              <div className="flex flex-wrap items-center gap-3 mt-0.5">
+                <a className="btn btn-ghost !py-1 text-[12.5px]" href="https://platform.composio.dev" target="_blank" rel="noreferrer">Use Composio managed auth ↗</a>
+                {docs && <a className="link text-[12.5px]" href={docs} target="_blank" rel="noreferrer">How it works</a>}
+              </div>
+            )}
+            {withActions && internalAlt && (
+              isInternalAudience(audience ?? "") ? (
+                <div className="text-[12.5px] text-ok">✓ Your guide is already set for your own team.</div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-3 mt-0.5">
+                  <button className="btn btn-ghost !py-1 text-[12.5px]" onClick={() => switchAudience(INTERNAL_AUDIENCE)}>Switch this guide to my own team</button>
+                  <span className="text-[12px] text-faint">You chose {audience || "external customers"} on the first screen. Switching updates the steps and prerequisites.</span>
+                </div>
+              )
+            )}
           </div>
-          <div><div className="label !text-[10px] mb-0.5">Best for</div>{a.when}</div>
-          <div><div className="label !text-[10px] mb-0.5">Trade-off</div><span className="text-muted">{a.limitations}</span></div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
+  // Change who connects (e.g. from external customers to your own team): reloads this guide as that setup.
+  const switchAudience = (a: string) => {
+    localStorage.setItem("olg.audience", a);
+    const url = new URL(window.location.href);
+    url.searchParams.set("audience", a);
+    window.history.replaceState(null, "", url);
+    // Switching to your own team still means your own OAuth app, so skip the "do you need one?" question there.
+    localStorage.setItem(`olg.ownApp.${setupIdFor(a)}`, "1");
+    setAudience(a);
+    jump("prereqs");
+  };
   // Which prerequisites this developer needs: decided from the audience and selected scopes, or asked in the chat.
   const prereqView = (() => {
     const external = !!audience && !internal;
@@ -498,7 +535,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
                 <p className="text-[13px] text-muted mb-3">
                   Your own app shows your brand on the consent screen{r.difficulty >= 3 ? ", but it means Google review and more setup" : ""}. These get you connected sooner.
                 </p>
-                {altList()}
+                {altList(true)}
                 <div className="flex flex-wrap items-center gap-3 mt-4">
                   <button className="btn btn-primary" onClick={() => chooseOwnApp(true)}>Yes, set up my own app</button>
                   <button className="link text-[12.5px]" onClick={showChat}>Not sure? Ask Composio Agent which fits</button>
