@@ -25,6 +25,8 @@ export interface Step {
   actionLabel?: string;
   /** Numbered sub-steps in plain language, instead of a "A → B → C" path. */
   substeps?: string[];
+  /** Form fields the developer fills in on the provider's page, as a copy-ready table. */
+  form?: FormRow[];
   /** CLI commands Composio Agent can run (or hand over) for this step. */
   agentCommands?: string[];
   /** One-time access the agent needs to automate this step (e.g. "Your Google sign-in via gcloud auth login"). */
@@ -268,4 +270,16 @@ export interface AssistContext {
   steps?: { id: string; n: number; title: string }[];
   /** Values already set up, e.g. { "Project ID": "gmail-agent-1234" }. */
   facts?: Record<string, string>;
+}
+
+/** One field of a provider form: its label there, what to enter (templated), and whether it's a choice to pick. */
+export interface FormRow {
+  label: string;
+  value: string;
+  /** Saved value this row edits (e.g. "projectId"), so later steps reuse it. */
+  key?: string;
+  /** A choice to select (radio, dropdown, checkbox) rather than text to paste. */
+  pick?: boolean;
+  /** For a value only the developer knows: what Composio Agent asks for in the chat to fill this row. */
+  ask?: string;
 }

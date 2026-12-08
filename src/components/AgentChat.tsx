@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import type { AssistContext, Guide, StepResult } from "@/lib/types";
 import { useProfile } from "@/lib/profile";
 import { readEvents } from "@/lib/readStream";
-import { appName } from "@/lib/terms";
 import { Markdown } from "./Markdown";
 import { humanizeStepIds } from "@/lib/template";
 
 type Msg = { role: "user" | "assistant"; content: string; display?: string; notes?: string[]; error?: boolean; result?: StepResult; stepId?: string };
+/** A value Composio Agent asks the user for, to fill a form row (e.g. the support email). */
+export type AgentAsk = { id: number; key: string; label: string; question: string };
 export type AgentRequest = { id: number; text: string; display?: string; mode?: "chat" | "step"; stepId?: string };
 /** What the agent's latest reply means for the user: it needs an answer, or it finished something on its own. */
 export type AgentStatus = { n: number; kind: "waiting"; question: string } | { n: number; kind: "done"; headline: string };
@@ -40,8 +41,10 @@ const cleanMd = (md: string) => md.split("\n").filter((l) => !/^\s*([-*•]|\d+\
 const resultAsText = (r: StepResult) =>
   [`Result: ${r.headline}`, r.scopes?.length ? `Scopes: ${r.scopes.join(", ")}` : "", r.youDo.length ? `You do: ${r.youDo.join("; ")}` : ""].filter(Boolean).join("\n");
 
-export function AgentChat({ guide, done, autoSend, context, onDone, onApplyScopes, onStatus, placeholder }: {
+export function AgentChat({ guide, done, autoSend, ask, onAnswer, context, onDone, onApplyScopes, onStatus, placeholder }: {
   guide: Guide; done: string[]; autoSend?: AgentRequest; context?: AssistContext;
+  /** Ask the user for one value; their next message answers it and fills the table row. */
+  ask?: AgentAsk; onAnswer?: (key: string, value: string) => void;
   onDone?: (stepId: string) => void; onApplyScopes?: (scopes: string[]) => void;
   /** Called once each reply finishes, with what (if anything) the agent now needs from the user. */
   onStatus?: (s: AgentStatus | null) => void;
@@ -54,13 +57,6 @@ export function AgentChat({ guide, done, autoSend, context, onDone, onApplyScope
   const [busy, setBusy] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
 
-  const past = profile.pastIntegrations.filter((s) => s !== guide.id);
-  const suggestions = [
-    `I'm stuck. What's my next step?`,
-    `My agent needs to ${guide.capabilities[0]?.action.toLowerCase() ?? "read data"}. Which scopes, and what review?`,
-    past[0] ? `Explain ${guide.provider}'s setup in terms of how ${appName(past[0])} works` : `Explain the terminology simply`,
-    `How do I avoid getting rejected in review?`,
-  ];
 
   // Report each finished reply once, so the page can decide whether to ask for the user's attention.
   const reported = useRef(0);
@@ -80,8 +76,32 @@ export function AgentChat({ guide, done, autoSend, context, onDone, onApplyScope
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoSend]);
 
+  // A pending question for a form value: the next user message is the answer, handled here without a model call.
+  const [pending, setPending] = useState<AgentAsk | null>(null);
+  const lastAsk = useRef(0);
+  useEffect(() => {
+    if (!ask || ask.id === lastAsk.current) return;
+    lastAsk.current = ask.id;
+    setPending(ask);
+    setMsgs((cur) => [...cur, { role: "assistant", content: ask.question }]);
+  }, [ask]);
+  const checkAnswer = (key: string, v: string) =>
+    /email/i.test(key) ? (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? null : "That doesn't look like an email address. What should I use?")
+    : /url/i.test(key) ? (/^https?:\/\/\S+$/.test(v) ? null : "That doesn't look like a full URL (starting with https://). What should I use?")
+    : null;
+
   async function send(text: string, opts: Omit<AgentRequest, "id" | "text"> = {}) {
     if (!text.trim() || busy) return;
+    if (pending && !opts.mode) {
+      const v = text.trim();
+      const problem = checkAnswer(pending.key, v);
+      setInput("");
+      if (problem) { setMsgs((cur) => [...cur, { role: "user", content: v }, { role: "assistant", content: problem }]); return; }
+      onAnswer?.(pending.key, v);
+      setMsgs((cur) => [...cur, { role: "user", content: v }, { role: "assistant", content: `Thanks. I've added it to the table as **${pending.label}**, ready to copy. I'll reuse it in later steps.` }]);
+      setPending(null);
+      return;
+    }
     const history: Msg[] = [...msgs.filter((m) => !m.error), { role: "user", content: text.trim(), display: opts.display }];
     setMsgs([...history, { role: "assistant", content: "", notes: [], stepId: opts.stepId }]);
     setInput("");
@@ -122,13 +142,6 @@ export function AgentChat({ guide, done, autoSend, context, onDone, onApplyScope
         <div className="text-[12px] text-muted">Blockers, scopes, review prep for {guide.provider}. Don't paste secrets.</div>
       </div>
       <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
-        {msgs.length === 0 && (
-          <div className="flex flex-col gap-2">
-            {suggestions.map((s) => (
-              <button key={s} onClick={() => send(s)} className="text-left text-[13px] card px-3 py-2 hover:bg-raised">{s}</button>
-            ))}
-          </div>
-        )}
         {msgs.map((m, i) => (
           <div key={i} className={m.role === "user" ? "self-end max-w-[85%] bg-raised rounded-lg px-3 py-2 text-[13px]" : "text-[13px]"}>
             {m.role === "assistant" && m.notes && m.notes.length > 0 && (
@@ -153,7 +166,7 @@ export function AgentChat({ guide, done, autoSend, context, onDone, onApplyScope
         <div ref={bottom} />
       </div>
       <form className="p-3 border-t border-line flex gap-2" onSubmit={(e) => { e.preventDefault(); send(input); }}>
-        <input className="input" placeholder={placeholder ?? "e.g. Login says 'no account found'"} key={placeholder} autoFocus={!!placeholder} value={input} onChange={(e) => setInput(e.target.value)} />
+        <input className="input" placeholder={pending ? `Your answer: ${pending.label}` : placeholder ?? "Ask anything about this setup"} key={pending ? `ask-${pending.id}` : placeholder} autoFocus={!!placeholder || !!pending} value={input} onChange={(e) => setInput(e.target.value)} />
         <button className="btn btn-primary" disabled={busy || !input.trim()}>Send</button>
       </form>
     </div>

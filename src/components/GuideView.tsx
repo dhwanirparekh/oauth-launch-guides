@@ -1,15 +1,20 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import type { AssistContext, Capability, GlanceLine, Guide, Step, StepNote } from "@/lib/types";
+import type { AssistContext, Capability, FormRow, GlanceLine, Guide, Step, StepNote } from "@/lib/types";
+
+/** Answers about the developer, reused across every guide (emails, URLs). */
+const SHARED_KEY = "olg.facts.v1";
+const SHARED_VARS = new Set(["supportEmail", "contactEmail", "testUserEmail", "redirectUrl", "homepageUrl", "privacyUrl", "termsUrl", "deauthUrl", "dataDeletionUrl"]);
 import { CONCEPTS } from "@/lib/types";
 import { useProfile } from "@/lib/profile";
 import { termFor, appName } from "@/lib/terms";
 import { encodeGuide, guideToMarkdown } from "@/lib/share";
 import { AppIcon, DifficultyMeter, KindBadge, ReqBadge, Section, SensBadge } from "./ui";
-import { AgentChat, type AgentRequest, type AgentStatus } from "./AgentChat";
+import { AgentChat, type AgentAsk, type AgentRequest, type AgentStatus } from "./AgentChat";
 import { recordOpened } from "@/lib/history";
 import { AgentRun, buildRun } from "./AgentRun";
+import { FormTable } from "./FormTable";
 import { fill, suggestId } from "@/lib/template";
 import type { Automation } from "@/lib/types";
 
@@ -193,18 +198,31 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         setDone(kept);
       } catch {}
     }
-    try { setVars(JSON.parse(localStorage.getItem(varsKey) || "{}")); } catch {}
+    try {
+      // Answers about the developer (emails, URLs) are shared across guides; project values are per guide.
+      const shared = JSON.parse(localStorage.getItem(SHARED_KEY) || "{}");
+      setVars({ ...shared, ...JSON.parse(localStorage.getItem(varsKey) || "{}") });
+    } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [varsKey]);
   const saveVars = (v: Record<string, string>) => {
     const next = { ...vars, ...v };
     setVars(next);
-    localStorage.setItem(varsKey, JSON.stringify(next));
+    const own: Record<string, string> = {}; const shared: Record<string, string> = {};
+    for (const [k, val] of Object.entries(next)) (SHARED_VARS.has(k) ? shared : own)[k] = val;
+    localStorage.setItem(varsKey, JSON.stringify(own));
+    try { localStorage.setItem(SHARED_KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(SHARED_KEY) || "{}"), ...shared })); } catch {}
   };
+  // A form value Composio Agent is asking for in the chat.
+  const [chatAsk, setChatAsk] = useState<{ id: number; key: string; label: string; question: string } | undefined>();
+  const askFor = (row: FormRow) => row.key && row.ask && setChatAsk((p) => ({ id: (p?.id ?? 0) + 1, key: row.key!, label: row.label, question: row.ask! }));
   const tmplValues: Record<string, string> = {
     ...vars,
     suggestedProjectId: myApp ? suggestId(myApp, `${myApp}:${guide.id}`) : suggestId(`${guide.id}-agent`, useCase || guide.id),
     suggestedAppName: myApp || `${guide.product.split(/[ ·]/)[0] || "My"} agent`.replace(/^(\w)/, (c) => c.toUpperCase()),
+    // App name as chosen on an earlier step (or suggested), and the redirect URL once the developer enters it.
+    displayAppName: vars.appName || vars.projectName || myApp || `${guide.product.split(/[ ·]/)[0] || "My"} agent`.replace(/^(\w)/, (c) => c.toUpperCase()),
+    redirectUrl: vars.redirectUrl || "<callback URL from your Composio auth config>",
     scopeCount: String(scopes.length),
     scopesJson: JSON.stringify(scopes),
   };
@@ -217,7 +235,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           howTo: ["Copy the commands.", "Run them where you're signed in to " + guide.provider + ".", "Come back and confirm below."],
           result: `${st.title}: done` }
       : undefined);
-  const VAR_LABEL: Record<string, string> = { projectName: "Project name", projectId: "Project ID", appName: "App name", googleAccount: "Google account", slackWorkspace: "Slack workspace" };
+  const VAR_LABEL: Record<string, string> = { redirectUrl: "Redirect URL", projectName: "Project name", projectId: "Project ID", appName: "App name", googleAccount: "Google account", slackWorkspace: "Slack workspace" };
   const worst = chosen.some((c) => c.sensitivity === "restricted") ? "restricted" : chosen.some((c) => c.sensitivity === "sensitive") ? "sensitive" : chosen.length ? "basic" : null;
 
   const past = profile.pastIntegrations.filter((s) => s !== guide.id);
@@ -541,6 +559,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           facts: Object.fromEntries(Object.entries(vars).map(([k, v]) => [VAR_LABEL[k] ?? k, v])),
         }}
         request={chatRequest} onShowStep={showStep} onApplyScopes={applyScopes}
+        formAsk={chatAsk} onAnswer={(k, v) => saveVars({ [k]: v })}
         onRun={(st) => { if (!automationFor(st)) return false; askAgent(st, "do"); return true; }} />
     </div>
   );
@@ -662,6 +681,9 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           </div>
         </div>
         <p className="text-[14px] leading-relaxed">{fill(s.detail, tmplValues)}<EvRefs ids={s.evidence} guide={guide} /></p>
+        {!automationFor(s) && s.form && s.form.length > 0 && (
+          <FormTable rows={s.form} values={tmplValues} onEdit={(k, v) => saveVars({ [k]: v })} onAsk={askFor} />
+        )}
         {/* Steps with a prepared card show its filled-in instructions instead of the generic sub-steps. */}
         {!automationFor(s) && s.substeps && s.substeps.length > 0 && (
           <ol className="flex flex-col gap-3 text-[14px]">
@@ -685,7 +707,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         {isScope && <div className="mt-1">{scopeMapper()}</div>}
         {automationFor(s) && (
           <AgentRun key={s.id} step={s} automation={automationFor(s)!} values={tmplValues} isDone={isDone}
-            edits={edits} onEdit={(e) => setRunEdits((p) => ({ ...p, [s.id]: e }))} onSave={saveVars} />
+            edits={edits} onEdit={(e) => setRunEdits((p) => ({ ...p, [s.id]: e }))} onAsk={askFor} onSave={saveVars} />
         )}
         <div className="flex flex-wrap items-center gap-2">
           {automationFor(s) ? null : agentDoable && s.agentCan ? (
@@ -786,7 +808,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   }
 }
 
-function FloatingChat({ guide, done, onDone, context, request, onShowStep, onApplyScopes, onRun }: {
+function FloatingChat({ guide, done, onDone, context, request, onShowStep, onApplyScopes, onRun, formAsk, onAnswer }: {
+  formAsk?: AgentAsk; onAnswer: (key: string, value: string) => void;
   guide: Guide; done: string[]; onDone: (id: string) => void; context: AssistContext;
   request?: { n: number; step: Step; kind: "do" | "ask" | "stuck" };
   onShowStep: (s: Step) => void; onApplyScopes: (scopes: string[]) => void;
@@ -800,6 +823,7 @@ function FloatingChat({ guide, done, onDone, context, request, onShowStep, onApp
   const [seen, setSeen] = useState(0);
   const [autoSend, setAutoSend] = useState<AgentRequest | undefined>();
   const [askTitle, setAskTitle] = useState<string | null>(null);
+  useEffect(() => { if (formAsk) setOpen(true); }, [formAsk]);
   const unseen = status && status.n !== seen && !open ? status : null;
   useEffect(() => {
     if (unseen?.kind !== "done") return;
@@ -834,7 +858,7 @@ function FloatingChat({ guide, done, onDone, context, request, onShowStep, onApp
       {/* Keep the chat mounted so the conversation survives minimizing. */}
       <div className={`${open ? "flex" : "hidden"} fixed z-30 inset-0 sm:inset-auto sm:bottom-20 sm:right-5 sm:w-[400px] sm:h-[600px] sm:max-h-[calc(100vh-110px)] bg-panel sm:rounded-xl border border-line-strong shadow-2xl flex-col overflow-hidden`}>
         <button className="absolute top-2.5 right-3 text-muted hover:text-fg text-[18px] leading-none" onClick={() => setOpen(false)} aria-label="Minimize">–</button>
-        <AgentChat guide={guide} done={done} autoSend={autoSend} context={context} onDone={onDone} onApplyScopes={onApplyScopes} onStatus={onStatus} placeholder={askTitle ? `Ask about "${askTitle}"…` : undefined} />
+        <AgentChat guide={guide} done={done} autoSend={autoSend} ask={formAsk} onAnswer={onAnswer} context={context} onDone={onDone} onApplyScopes={onApplyScopes} onStatus={onStatus} placeholder={askTitle ? `Ask about "${askTitle}"…` : undefined} />
       </div>
 
       {unseen?.kind === "waiting" && (

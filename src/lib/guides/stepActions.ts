@@ -2,12 +2,17 @@ import type { Step } from "../types";
 
 // Per-step presentation for the library guides: a button named for the page it opens, numbered
 // sub-steps instead of "A → B → C" paths, and which steps Composio Agent can do itself.
-type StepAction = Partial<Pick<Step, "actionLabel" | "substeps" | "detail" | "owner" | "agentCan" | "agentCommands" | "agentNeeds" | "manualReason" | "url" | "automation">>;
+type StepAction = Partial<Pick<Step, "actionLabel" | "form" | "substeps" | "detail" | "owner" | "agentCan" | "agentCommands" | "agentNeeds" | "manualReason" | "url" | "automation">>;
 
 export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
   gmail: {
     g2: {
       actionLabel: "Create project",
+      form: [
+        { label: "Project name", value: "{projectName}", key: "projectName" },
+        { label: "Project ID", value: "{projectId}", key: "projectId" },
+        { label: "Location", value: "No organization (or your organization)", pick: true },
+      ],
       detail: "Create a Google Cloud project to hold this integration's OAuth settings.",
       substeps: ["Open the New Project page.", "Enter a project name, for example your app's name.", "Pick an organization or location if asked.", "Click Create and wait for it to appear in the project picker."],
       owner: "agent+developer",
@@ -19,7 +24,7 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
           { key: "projectId", label: "Project ID", default: "{suggestedProjectId}", hint: "6–30 lowercase letters, digits or hyphens. Can't be changed later." },
         ],
         open: { label: "Open New Project page", url: "https://console.cloud.google.com/projectcreate" },
-        howTo: ["Click Open New Project page above.", "Paste {projectName} as the Project name.", "Under the name, click Edit next to the project ID and paste {projectId}. If Google says it's taken, change it here first.", "Click Create. When the project appears, mark this step done."],
+        howTo: ["Click Open New Project page above and fill in the fields from the table. To set the project ID, click Edit under the project name. If Google says it's taken, change it here first.", "Click Create. When the project appears, mark this step done."],
         result: "Project {projectId} is ready",
         produces: ["projectId", "projectName"],
       },
@@ -40,18 +45,22 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
     },
     g11: {
       actionLabel: "Open Google Auth Platform",
+      form: [
+        { label: "App name", value: "{appName}", key: "appName" },
+        { label: "User support email", value: "{supportEmail|<your email>}", key: "supportEmail", ask: "Which email should users see as the support contact on the consent screen? It has to be your Google account's email or a Google Group you manage." },
+        { label: "Audience", value: "External", pick: true },
+        { label: "Contact information: Email addresses", value: "{contactEmail|<email for Google's notices>}", key: "contactEmail", ask: "Which email should Google send notices about this project to?" },
+        { label: "Google API Services: User Data Policy", value: "Tick I agree", pick: true },
+      ],
       manualReason: "Google has no public API for the consent screen, scopes or OAuth clients (outside IAP), so this stays in the console.",
       detail: "Google won't open Branding, Audience or Clients until you run its Get started setup for the project.",
       automation: {
         fields: [{ key: "appName", label: "App name", default: "{suggestedAppName}", hint: "Shown on the consent screen. Don't include Google or other brand names." }],
         open: { label: "Open Google Auth Platform", url: "https://console.cloud.google.com/auth/overview?project={projectId|}" },
         howTo: [
-          "Click Open Google Auth Platform above. It says Google Auth Platform not configured yet. Click Get started.",
-          "App information: enter {appName} as the App name, and pick your email (or a Google Group you manage) as the User support email. Click Next.",
-          "Audience: choose External, then Next. Internal only shows up for Google Workspace accounts and limits sign-in to your organization, so pick External with a personal Gmail account or when anyone outside your org will connect.",
-          "Contact information: enter the email where Google should send notices about the project. Click Next.",
-          "Finish: agree to the Google API Services User Data Policy, then click Create.",
-          "When the overview shows your app, mark this step done.",
+          "Click Open Google Auth Platform above, then Get started.",
+          "Fill in each section from the table, clicking Next between them. Internal only appears for Google Workspace accounts, so use External with a personal Gmail account.",
+          "Click Create. When the overview shows your app, mark this step done.",
         ],
         result: "Google Auth Platform set up for {appName}",
         produces: ["appName"],
@@ -61,7 +70,11 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       actionLabel: "Open Audience",
       manualReason: "Google has no public API for the consent screen, scopes or OAuth clients (outside IAP), so this stays in the console.",
       detail: "Keep the app in Testing for now and list who may sign in, starting with you.",
-      substeps: ["Check that Publishing status says Testing. Leave it that way for now.", "Under Test users, click Add users.", "Enter your own Google account (and anyone else testing), then click Save."],
+      form: [
+        { label: "Publishing status", value: "Testing (leave as is)", pick: true },
+        { label: "Test users: Add users", value: "{testUserEmail|<Google account you'll test with>}", key: "testUserEmail", ask: "Which Google account will you sign in with to test? I'll add it to the table." },
+      ],
+      substeps: ["Under Test users, click Add users, paste the email from the table, then click Save."],
     },
     g5: {
       actionLabel: "Open Data Access",
@@ -73,10 +86,14 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       actionLabel: "Create OAuth client",
       manualReason: "Google has no public API for the consent screen, scopes or OAuth clients (outside IAP), so this stays in the console.",
       detail: "Create the client ID and secret your app (or Composio) uses for sign-in.",
+      form: [
+        { label: "Application type", value: "Web application", pick: true },
+        { label: "Name", value: "{displayAppName} web client" },
+        { label: "Authorized redirect URIs", value: "{redirectUrl}", key: "redirectUrl", ask: "What's the callback (redirect) URL from your Composio auth config for this app? Paste it here and I'll add it to the table." },
+      ],
       substeps: [
-        "Click Create client and choose Web application.",
-        "Add your redirect URI. For Composio-hosted auth, use the callback URL shown in your Composio auth config.",
-        "If the console asks whether this client is used by an AI agent, answer accurately. Our research saw guidance to use separate clients for standard and agent workflows.",
+        "Click Create client and fill in the fields from the table.",
+        "If the console asks whether this client is used by an AI agent, answer accurately.",
         "Click Create, then copy the client ID and secret into your secret manager.",
       ],
     },
@@ -97,6 +114,11 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
   slack: {
     s2: {
       actionLabel: "Open Slack apps",
+      form: [
+        { label: "App name", value: "{appName}", key: "appName" },
+        { label: "Redirect URL", value: "{redirectUrl}", key: "redirectUrl", ask: "What's the callback (redirect) URL from your Composio auth config for this app? Paste it here and I'll add it to the table." },
+        { label: "Pick a workspace", value: "Your development workspace", pick: true },
+      ],
       detail: "Create the Slack app in your development workspace. Composio Agent can create it from a manifest that already has your scopes and redirect URL.",
       owner: "agent+developer",
       agentCan: "Composio Agent builds the app manifest with your selected scopes and redirect URL and opens Slack's create-app page with it filled in. You just pick the workspace and click Create, which also covers step 2.",
@@ -107,10 +129,9 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
           { key: "redirectUrl", label: "Redirect URL", default: "<your Composio callback URL>", hint: "Paste the callback URL from your Composio auth config." },
         ],
         open: { label: "Open Slack with this manifest", url: "https://api.slack.com/apps?new_app=1&manifest_json={manifestEncoded}" },
-        howTo: ["Click Open Slack with this manifest above. The create-app dialog has your manifest filled in.", "Pick your development workspace.", "Review the manifest and click Create.", "Come back and mark this step done."],
+        howTo: ["Click Open Slack with this manifest above. The manifest already has the values from the table and your scopes.", "Pick your development workspace, review, and click Create. Then mark this step done."],
         result: "{appName} created with {scopeCount} bot scopes and your redirect URL",
-        produces: ["appName"],
-        alsoCompletes: ["s3"],
+        produces: ["appName", "redirectUrl"],
         files: [{ name: "manifest.json", content: "{manifestPretty}" }],
       },
       substeps: ["Click Create New App.", "Choose From scratch (or From a manifest).", "Name the app and pick your development workspace."],
@@ -119,7 +140,11 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       actionLabel: "Open OAuth & Permissions",
       url: "https://api.slack.com/apps",
       detail: "Add your redirect URL and the scopes selected below. If Composio Agent created the app from a manifest, these are already set: just check them.",
-      substeps: ["Open your app, then OAuth & Permissions.", "Under Redirect URLs, add your HTTPS callback. For Composio, use the callback URL shown in your auth config.", "Under Bot Token Scopes, add the scopes selected below. Add user scopes only if you need them.", "Save changes."],
+      form: [
+        { label: "Redirect URLs", value: "{redirectUrl}", key: "redirectUrl", ask: "What's the callback (redirect) URL from your Composio auth config for this app? Paste it here and I'll add it to the table." },
+        { label: "Bot Token Scopes", value: "The scopes selected below", pick: true },
+      ],
+      substeps: ["Open your app, then OAuth & Permissions.", "Add the values from the table, then save. Add user scopes only if you need them."],
     },
     s4: {
       substeps: ["Event Subscriptions: subscribe to bot events (for example message.im) only if your agent reacts to Slack activity.", "Token rotation is opt-in and needs the redirect URL set first."],
@@ -133,7 +158,17 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       actionLabel: "Open Notion integrations",
       manualReason: "Notion has no API for creating public connections, so this is done on the integrations page.",
       detail: "Create a public connection that uses OAuth.",
-      substeps: ["Create a new connection and give it a name.", "Choose OAuth.", "Paste your redirect URIs.", "Set Installable in to Any workspace."],
+      form: [
+        { label: "Name", value: "{displayAppName}" },
+        { label: "Type", value: "Public (OAuth)", pick: true },
+        { label: "Redirect URIs", value: "{redirectUrl}", key: "redirectUrl", ask: "What's the callback (redirect) URL from your Composio auth config for this app? Paste it here and I'll add it to the table." },
+        { label: "Installable in", value: "Any workspace", pick: true },
+        { label: "Website", value: "{homepageUrl|<your website>}", key: "homepageUrl", ask: "What's your company or product website? Notion shows it on the install screen." },
+        { label: "Privacy policy URL", value: "{privacyUrl|<your privacy policy URL>}", key: "privacyUrl", ask: "What's the URL of your privacy policy?" },
+        { label: "Terms of use URL", value: "{termsUrl|<your terms of use URL>}", key: "termsUrl", ask: "What's the URL of your terms of use?" },
+        { label: "Support email", value: "{supportEmail|<your support email>}", key: "supportEmail", ask: "Which email should users contact for support?" },
+      ],
+      substeps: ["Create a new connection and fill in the fields from the table.", "Save, then copy the client ID and secret."],
     },
     n3: {
       detail: "Choose only the capabilities selected below, then copy your credentials.",
@@ -148,12 +183,21 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       actionLabel: "Open Developer Portal",
       manualReason: "Canva has no API for creating apps, so this is done in the Developer Portal.",
       detail: "Create the app and choose who can use it.",
-      substeps: ["In Your apps, click Create an app.", "For a public app, choose Anyone on Canva.", "Accept the Developer Terms."],
+      form: [
+        { label: "App name", value: "{displayAppName}" },
+        { label: "Who can use your app", value: "Anyone on Canva (public app)", pick: true },
+        { label: "Developer Terms", value: "Accept", pick: true },
+      ],
+      substeps: ["In Your apps, click Create an app and fill in the fields from the table."],
     },
     c3: { substeps: ["Open Outside Canva, then Start integrating.", "Confirm Canva REST APIs is on.", "Under Credentials, click Generate secret and store it right away."] },
     c4: {
       detail: "Tick the scopes selected below, then add your redirect URL.",
-      substeps: ["Under Configuration → Scopes, tick the scopes selected below (and match Composio's request).", "Under Outside Canva → Redirect URLs, add your redirect URL.", "Optionally set Return navigation."],
+      form: [
+        { label: "Scopes", value: "The scopes selected below", pick: true },
+        { label: "Redirect URLs", value: "{redirectUrl}", key: "redirectUrl", ask: "What's the callback (redirect) URL from your Composio auth config for this app? Paste it here and I'll add it to the table." },
+      ],
+      substeps: ["Under Configuration, open Scopes and tick the scopes from the table.", "Under Outside Canva, open Redirect URLs and add the URL from the table."],
     },
     c5: { substeps: ["Use code_challenge_method=S256 and keep the verifier server-side.", "Call GET /v1/users/me to confirm it works."] },
     c6: { substeps: ["Complete the listing details.", "Add testing instructions with a reviewer login.", "Agree to the terms and submit. Review happens on a Jira Service Desk ticket."] },
@@ -164,10 +208,23 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       actionLabel: "Create Meta app",
       manualReason: "Meta has no public API for creating apps, so this is done in the App Dashboard.",
       detail: "Create a Business-type app and add the Instagram product.",
-      substeps: ["Click Create app, choose Other, then Business.", "Add the Instagram product and click Set up.", "Check that API setup with Instagram login was added."],
+      form: [
+        { label: "Use case", value: "Other", pick: true },
+        { label: "App type", value: "Business", pick: true },
+        { label: "App name", value: "{displayAppName}" },
+        { label: "App contact email", value: "{contactEmail|<your email>}", key: "contactEmail", ask: "Which email should Meta use to contact you about this app?" },
+      ],
+      substeps: ["Click Create app and fill in each screen from the table.", "Add the Instagram product and click Set up."],
     },
     i4: { substeps: ["Open App settings, then Basic.", "Connect your business portfolio.", "Complete Business Verification."] },
-    i5: { substeps: ["Under App roles, add a public professional Instagram account as a tester.", "Open Set up Instagram business login.", "Add your OAuth redirect URI, deauthorize callback URL and data deletion URL."] },
+    i5: {
+      form: [
+        { label: "OAuth redirect URIs", value: "{redirectUrl}", key: "redirectUrl", ask: "What's the callback (redirect) URL from your Composio auth config for this app? Paste it here and I'll add it to the table." },
+        { label: "Deauthorize callback URL", value: "{deauthUrl|<your deauthorize callback URL>}", key: "deauthUrl", ask: "Which URL should Meta call when someone removes your app? (Your deauthorize callback.)" },
+        { label: "Data deletion request URL", value: "{dataDeletionUrl|<your data deletion URL>}", key: "dataDeletionUrl", ask: "Which URL handles data deletion requests from Meta?" },
+      ],
+      substeps: ["Under App roles, add a public professional Instagram account as a tester.", "Open Set up Instagram business login and paste the values from the table."],
+    },
     i6: { substeps: ["Sign in as the tester.", "Exchange the code (valid for 1 hour, single use) for a token.", "Convert it to a long-lived token and call /me."] },
     i7: { actionLabel: "Open App Review docs", substeps: ["For each permission, write a unique usage description.", "Record a 1080p+ screencast of the full flow in English.", "Add test instructions and answer the data handling questions."] },
   },

@@ -115,6 +115,8 @@ export function normalizeGuide(input: unknown, query: string): { ok: true; guide
       expected: str(s.expected), owner: oneOf(s.owner, ["agent", "developer", "agent+developer"] as const, "developer"),
       agentCan: str(s.agentCan) || undefined, actionLabel: str(s.actionLabel) || undefined,
       substeps: arr<string>(s.substeps).map(String).filter(Boolean).slice(0, 8),
+      form: arr<Record<string, unknown>>(s.form).filter((r) => r && str(r.label) && str(r.value)).slice(0, 12)
+        .map((r) => ({ label: str(r.label), value: str(r.value), pick: r.pick === true })),
       agentCommands: arr<string>(s.agentCommands).map(String).filter(Boolean).slice(0, 4),
       agentNeeds: str(s.agentNeeds) || undefined, manualReason: str(s.manualReason) || undefined, beginnerTip: str(s.beginnerTip) || undefined,
       irreversible: str(s.irreversible) || undefined, evidence: refs(s.evidence),

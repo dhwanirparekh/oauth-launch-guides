@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import type { Automation, Step } from "@/lib/types";
+import type { Automation, FormRow, Step } from "@/lib/types";
 import { fill } from "@/lib/template";
+import { FormTable, CopyIcon, CheckIcon, PencilIcon, iconBtn } from "./FormTable";
 
 /** Values the step needs (e.g. project name and ID), the provider link with them filled in, and how to finish there. */
 export function buildRun(automation: Automation, values: Record<string, string>, edits: Record<string, string>) {
@@ -22,26 +23,13 @@ export function buildRun(automation: Automation, values: Record<string, string>,
   return { form, all, t: (s: string) => fill(s, all) };
 }
 
-const CopyIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-  </svg>
-);
-const CheckIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
-);
-const PencilIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-  </svg>
-);
-const iconBtn = "w-7 h-7 grid place-items-center rounded-md text-muted hover:text-fg hover:bg-raised";
 
 /**
  * The step's prepared values and instructions, shown inline. The user finishes on the provider's page,
  * signed in as themselves, then uses the step's normal Mark done. Values are saved for later steps.
  */
-export function AgentRun({ step, automation, values, edits, onEdit, isDone, onSave }: {
+export function AgentRun({ step, automation, values, edits, onEdit, onAsk, isDone, onSave }: {
+  onAsk?: (row: FormRow) => void;
   step: Step; automation: Automation; values: Record<string, string>; edits: Record<string, string>;
   onEdit: (edits: Record<string, string>) => void; isDone: boolean; onSave: (vals: Record<string, string>) => void;
 }) {
@@ -61,7 +49,10 @@ export function AgentRun({ step, automation, values, edits, onEdit, isDone, onSa
 
   return (
     <div className="flex flex-col gap-4 text-[14px]">
-      {(automation.fields ?? []).length > 0 && (
+      {step.form?.length ? (
+        <FormTable rows={step.form} values={all} onEdit={(k, v) => (automation.fields ?? []).some((f) => f.key === k) ? onEdit({ ...edits, [k]: v }) : onSave({ [k]: v })} onAsk={onAsk}
+          hints={Object.fromEntries((automation.fields ?? []).filter((f) => f.hint).map((f) => [f.key, f.hint!]))} />
+      ) : (automation.fields ?? []).length > 0 && (
         <div className="flex flex-col gap-1">
           {(automation.fields ?? []).map((f) => (
             <div key={f.key}>
