@@ -72,3 +72,6 @@ body { font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif
 
 /* Composio mark ships as black artwork; flip it to white on the dark theme. */
 :root:not([data-theme="light"]) .brand-mark { filter: invert(1); }
+
+/* Placeholders read as hints, never as filled-in values. */
+.input::placeholder { color: var(--faint); opacity: 0.7; font-style: normal; }

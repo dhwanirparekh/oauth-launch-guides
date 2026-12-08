@@ -50,7 +50,7 @@ export function AgentHome() {
           </div>
           <div>
             <label htmlFor="olg-myapp" className="label block mb-1.5">Your app&apos;s name <span className="normal-case tracking-normal text-faint">(optional)</span></label>
-            <input id="olg-myapp" className="input text-[15px]" placeholder="e.g. Acme Assistant" value={myApp} onChange={(e) => setMyApp(e.target.value)} />
+            <input id="olg-myapp" className="input text-[15px]" placeholder="Your product's name" value={myApp} onChange={(e) => setMyApp(e.target.value)} />
             <div className="text-[12px] text-faint mt-1.5">Your own product. Used to name the project and app you create.</div>
           </div>
         </div>
