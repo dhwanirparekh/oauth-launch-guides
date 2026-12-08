@@ -1,16 +1,16 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import type { AssistContext, Capability, FormRow, GlanceLine, Guide, Step, StepNote } from "@/lib/types";
+import type { AssistContext, Capability, FormRow, GlanceLine, Guide, Prerequisite, Step, StepNote } from "@/lib/types";
 
 /** Answers about the developer, reused across every guide (emails, URLs). */
 const SHARED_KEY = "olg.facts.v1";
-const SHARED_VARS = new Set(["supportEmail", "contactEmail", "testUserEmail", "redirectUrl", "homepageUrl", "privacyUrl", "termsUrl", "deauthUrl", "dataDeletionUrl"]);
+const SHARED_VARS = new Set(["q_gmailServerData", "q_slackMarketplace", "q_notionMarketplace", "supportEmail", "contactEmail", "testUserEmail", "redirectUrl", "homepageUrl", "privacyUrl", "termsUrl", "deauthUrl", "dataDeletionUrl"]);
 import { CONCEPTS } from "@/lib/types";
 import { useProfile } from "@/lib/profile";
 import { termFor, appName } from "@/lib/terms";
 import { encodeGuide, guideToMarkdown } from "@/lib/share";
-import { AppIcon, DifficultyMeter, KindBadge, ReqBadge, Section, SensBadge } from "./ui";
+import { AppIcon, DifficultyMeter, KindBadge, Section, SensBadge } from "./ui";
 import { AgentChat, type AgentAsk, type AgentRequest, type AgentStatus } from "./AgentChat";
 import { recordOpened } from "@/lib/history";
 import { AgentRun, buildRun } from "./AgentRun";
@@ -105,7 +105,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const [showTips, setShowTips] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const { steps: allSteps, scopeStepId } = useMemo(() => withScopeStep(guide), [guide]);
-  const [focus, setFocus] = useState(`step:${allSteps[0].id}`);
+  const [focus, setFocus] = useState("prereqs");
   const [lastFlow, setLastFlow] = useState(`step:${allSteps[0].id}`);
   const [chatRequest, setChatRequest] = useState<{ n: number; step: Step; kind: "do" | "ask" | "stuck" } | undefined>();
   const [audience, setAudience] = useState("");
@@ -223,7 +223,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   };
   // A form value Composio Agent is asking for in the chat.
   const [chatAsk, setChatAsk] = useState<{ id: number; key: string; label: string; question: string } | undefined>();
-  const askFor = (row: FormRow) => row.key && row.ask && setChatAsk((p) => ({ id: (p?.id ?? 0) + 1, key: row.key!, label: row.label, question: row.ask! }));
   const tmplValues: Record<string, string> = {
     ...vars,
     suggestedProjectId: myApp ? suggestId(myApp, `${myApp}:${guide.id}`) : suggestId(`${guide.id}-agent`, useCase || guide.id),
@@ -271,8 +270,24 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   };
 
   const r = guide.readiness;
+  // Which prerequisites this developer needs: decided from the audience and selected scopes, or asked in the chat.
+  const prereqView = (() => {
+    const external = !!audience && !internal;
+    const out = { need: [] as { p: Prerequisite }[], ask: [] as { p: Prerequisite }[], skip: [] as { p: Prerequisite; reason: string }[] };
+    for (const p of r.prerequisites) {
+      const w = p.when;
+      if (p.requirement === "required" || !w) { if (p.requirement === "optional") out.skip.push({ p, reason: "Optional." }); else out.need.push({ p }); continue; }
+      if (w.external && audience && !external) { out.skip.push({ p, reason: `Only when people outside your team connect. You chose ${audience}.` }); continue; }
+      if (w.internal && audience && external) { out.skip.push({ p, reason: "Only for apps used by your own team." }); continue; }
+      if (w.scopes?.length && !(worst && (w.scopes as string[]).includes(worst))) { out.skip.push({ p, reason: `Only with ${w.scopes.join(" or ")} scopes, and your selection ${worst ? `is ${worst}` : "has none yet"}.` }); continue; }
+      const ans = w.ask ? vars[w.ask.key] : undefined;
+      if (w.ask && !ans) { out.ask.push({ p }); continue; }
+      if (ans === "no") { out.skip.push({ p, reason: "You said this doesn't apply." }); continue; }
+      out.need.push({ p });
+    }
+    return out;
+  })();
   const help = ([
-    ["prereqs", "Prerequisites"],
     ["terms", "Terminology"],
     ["approvals", "Reviews and approvals"],
     ["rejections", "Avoid rejection"],
@@ -284,6 +299,21 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const fi = flow.indexOf(focus);
   const inFlow = fi >= 0;
   const focusStep = focus.startsWith("step:") ? allSteps.find((st) => `step:${st.id}` === focus) : undefined;
+  // Values this page still needs from the developer. Composio Agent asks for them in the chat, one at a time,
+  // and each answer fills the page; nothing is made up.
+  const missing: FormRow[] = focus === "prereqs"
+    ? prereqView.ask.map(({ p }) => ({ label: p.item, value: "", key: p.when!.ask!.key, ask: p.when!.ask!.question }))
+    : (focusStep?.form ?? []).filter((row) => row.key && row.ask && !vars[row.key] && /^<[^>]+>$/.test(fill(row.value, tmplValues).trim()));
+  const nextMissing = missing.find((row, i) => missing.findIndex((x) => x.key === row.key) === i);
+  const [chatOpenSignal, setChatOpenSignal] = useState(0);
+  useEffect(() => {
+    if (!nextMissing || chatAsk?.key === nextMissing.key) return;
+    const lead = focusStep ? `To fill in **${nextMissing.label}** on "${focusStep.title}": ` : "";
+    setChatAsk((p) => ({ id: (p?.id ?? 0) + 1, key: nextMissing.key!, label: nextMissing.label, question: lead + nextMissing.ask! }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus, nextMissing?.key]);
+  const asking = nextMissing && chatAsk?.key === nextMissing.key ? nextMissing.key : undefined;
+  const showChat = () => setChatOpenSignal((n) => n + 1);
   const flowLabel = (id: string) => `Step ${flow.indexOf(id) + 1}`;
   const show = (id: string) => focus === id;
   const jump = (id: string) => {
@@ -300,6 +330,13 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     <div className="flex">
       {/* Left: section navigation */}
       <nav className="hidden lg:flex flex-col w-[230px] shrink-0 sticky top-0 h-screen overflow-y-auto border-r border-line px-3 py-6 gap-5">
+        <div>
+          <button onClick={() => jump("prereqs")}
+            className={`w-full flex items-center justify-between text-left text-[13px] px-2.5 py-1.5 rounded-md border-l-2 ${focus === "prereqs" ? "border-accent bg-raised text-fg" : "border-transparent text-muted hover:text-fg"}`}>
+            <span>Before you start</span>
+            {prereqView.ask.length > 0 && <span className="chip bg-warn-bg text-warn">{prereqView.ask.length} to answer</span>}
+          </button>
+        </div>
         <div>
           <div className="label px-2.5 mb-1.5">Setup steps</div>
           <div className="flex flex-col gap-0.5">
@@ -417,18 +454,55 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           </Section>)}
 
           {/* Prereqs */}
-          {show("prereqs") && (<Section id="prereqs" kicker="Preflight" title="Have these ready before you start">
-            <div className="card divide-y divide-line">
-              {r.prerequisites.map((p) => (
-                <div key={p.item} className="p-3 flex gap-3">
-                  <ReqBadge req={p.requirement} />
-                  <div>
-                    <div className="font-medium">{p.item}{p.condition && <span className="text-muted font-normal"> · if {p.condition}</span>}</div>
-                    <div className="text-[12px] text-muted">{p.why}<EvRefs ids={p.evidence} guide={guide} /></div>
+          {show("prereqs") && (<Section id="prereqs" kicker="Before you start" title="What you need for your setup">
+            <p className="text-[13px] text-muted mb-3">
+              Worked out from who will connect ({audience || "not chosen yet"}){chosen.length ? ` and the ${chosen.length} permission${chosen.length === 1 ? "" : "s"} selected` : ""}. Things the guide creates with you, like the app itself, aren&apos;t listed.
+            </p>
+            <div className="flex flex-col gap-4">
+              {prereqView.need.length > 0 && (
+                <div>
+                  <div className="label mb-1.5">You need ({prereqView.need.length})</div>
+                  <div className="card divide-y divide-line">
+                    {prereqView.need.map(({ p }) => (
+                      <div key={p.item} className="p-3">
+                        <div className="font-medium">{p.item}</div>
+                        <div className="text-[12.5px] text-muted mt-0.5">{p.why}<EvRefs ids={p.evidence} guide={guide} /></div>
+                      </div>
+                    ))}
                   </div>
                 </div>
-              ))}
+              )}
+              {prereqView.ask.length > 0 && (
+                <div>
+                  <div className="label mb-1.5">Depends on your answer ({prereqView.ask.length})</div>
+                  <div className="card divide-y divide-line">
+                    {prereqView.ask.map(({ p }) => (
+                      <div key={p.item} className="p-3 flex flex-wrap items-start gap-3">
+                        <div className="flex-1 min-w-[240px]">
+                          <div className="font-medium">{p.item}</div>
+                          <div className="text-[12.5px] text-muted mt-0.5">{p.why}<EvRefs ids={p.evidence} guide={guide} /></div>
+                        </div>
+                        {asking === p.when!.ask!.key && <button className="text-[12.5px] text-accent hover:underline shrink-0" onClick={showChat}>Composio Agent is asking you in the chat</button>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {prereqView.skip.length > 0 && (
+                <details>
+                  <summary className="label cursor-pointer hover:text-fg">Not needed for your setup ({prereqView.skip.length})</summary>
+                  <div className="card divide-y divide-line mt-1.5">
+                    {prereqView.skip.map(({ p, reason }) => (
+                      <div key={p.item} className="p-3 text-muted">
+                        <div>{p.item}</div>
+                        <div className="text-[12px] text-faint mt-0.5">{reason}</div>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
             </div>
+            <button className="btn btn-primary mt-5" onClick={() => jump(`step:${steps[0].id}`)}>Start step 1: {steps[0].title} →</button>
           </Section>)}
 
           {/* Steps */}
@@ -565,7 +639,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           facts: Object.fromEntries(Object.entries(vars).map(([k, v]) => [VAR_LABEL[k] ?? k, v])),
         }}
         request={chatRequest} onShowStep={showStep} onApplyScopes={applyScopes}
-        formAsk={chatAsk} onAnswer={(k, v) => saveVars({ [k]: v })}
+        formAsk={chatAsk} openSignal={chatOpenSignal} onAnswer={(k, v) => saveVars({ [k]: v })}
         onRun={(st) => { if (!automationFor(st)) return false; askAgent(st, "do"); return true; }} />
     </div>
   );
@@ -703,7 +777,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         </div>
         <p className="text-[14px] leading-relaxed">{fill(s.detail, tmplValues)}<EvRefs ids={s.evidence} guide={guide} /></p>
         {!automationFor(s) && s.form && s.form.length > 0 && (
-          <FormTable rows={s.form} values={tmplValues} onEdit={(k, v) => saveVars({ [k]: v })} onAsk={askFor} />
+          <FormTable rows={s.form} values={tmplValues} onEdit={(k, v) => saveVars({ [k]: v })} asking={asking} onShowChat={showChat} />
         )}
         {/* Steps with a prepared card show its filled-in instructions instead of the generic sub-steps. */}
         {!automationFor(s) && s.substeps && s.substeps.length > 0 && (
@@ -728,7 +802,7 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         {isScope && <div className="mt-1">{scopeMapper()}</div>}
         {automationFor(s) && (
           <AgentRun key={s.id} step={s} automation={automationFor(s)!} values={tmplValues} isDone={isDone}
-            edits={edits} onEdit={(e) => setRunEdits((p) => ({ ...p, [s.id]: e }))} onAsk={askFor} onSave={saveVars} />
+            edits={edits} onEdit={(e) => setRunEdits((p) => ({ ...p, [s.id]: e }))} asking={asking} onShowChat={showChat} onSave={saveVars} />
         )}
         <div className="flex flex-wrap items-center gap-2">
           {automationFor(s) ? null : agentDoable && s.agentCan ? (
@@ -834,8 +908,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   }
 }
 
-function FloatingChat({ guide, done, onDone, context, request, onShowStep, onApplyScopes, onRun, formAsk, onAnswer }: {
-  formAsk?: AgentAsk; onAnswer: (key: string, value: string) => void;
+function FloatingChat({ guide, done, onDone, context, request, onShowStep, onApplyScopes, onRun, formAsk, openSignal, onAnswer }: {
+  formAsk?: AgentAsk; openSignal?: number; onAnswer: (key: string, value: string) => void;
   guide: Guide; done: string[]; onDone: (id: string) => void; context: AssistContext;
   request?: { n: number; step: Step; kind: "do" | "ask" | "stuck" };
   onShowStep: (s: Step) => void; onApplyScopes: (scopes: string[]) => void;
@@ -850,6 +924,7 @@ function FloatingChat({ guide, done, onDone, context, request, onShowStep, onApp
   const [autoSend, setAutoSend] = useState<AgentRequest | undefined>();
   const [askTitle, setAskTitle] = useState<string | null>(null);
   useEffect(() => { if (formAsk) setOpen(true); }, [formAsk]);
+  useEffect(() => { if (openSignal) setOpen(true); }, [openSignal]);
   const unseen = status && status.n !== seen && !open ? status : null;
   useEffect(() => {
     if (unseen?.kind !== "done") return;

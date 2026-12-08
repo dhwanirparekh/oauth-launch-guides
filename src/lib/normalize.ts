@@ -94,6 +94,15 @@ export function normalizeGuide(input: unknown, query: string): { ok: true; guide
       prerequisites: arr(r.prerequisites).map((p) => ({
         item: str(p.item), why: str(p.why), requirement: oneOf(p.requirement, reqs, "required"),
         condition: str(p.condition) || undefined, evidence: refs(p.evidence),
+        when: p.when && typeof p.when === "object" ? (() => {
+          const w = p.when as Record<string, unknown>;
+          const ask = w.ask as Record<string, unknown> | undefined;
+          return {
+            external: w.external === true || undefined, internal: w.internal === true || undefined,
+            scopes: arr<string>(w.scopes).filter((x): x is "sensitive" | "restricted" => x === "sensitive" || x === "restricted"),
+            ask: ask && str(ask.question) ? { key: `q_${str(ask.key).replace(/^q_/, "").replace(/[^a-zA-Z0-9]/g, "") || "x"}`, question: str(ask.question) } : undefined,
+          };
+        })() : undefined,
       })),
       irreversibleChoices: arr<string>(r.irreversibleChoices).filter((x) => typeof x === "string"),
       blockingDependencies: arr<string>(r.blockingDependencies).filter((x) => typeof x === "string"),

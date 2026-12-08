@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import type { Automation, FormRow, Step } from "@/lib/types";
+import type { Automation, Step } from "@/lib/types";
 import { fill } from "@/lib/template";
 import { FormTable, CopyIcon, CheckIcon, PencilIcon, iconBtn } from "./FormTable";
 
@@ -28,8 +28,8 @@ export function buildRun(automation: Automation, values: Record<string, string>,
  * The step's prepared values and instructions, shown inline. The user finishes on the provider's page,
  * signed in as themselves, then uses the step's normal Mark done. Values are saved for later steps.
  */
-export function AgentRun({ step, automation, values, edits, onEdit, onAsk, isDone, onSave }: {
-  onAsk?: (row: FormRow) => void;
+export function AgentRun({ step, automation, values, edits, onEdit, asking, onShowChat, isDone, onSave }: {
+  asking?: string; onShowChat?: () => void;
   step: Step; automation: Automation; values: Record<string, string>; edits: Record<string, string>;
   onEdit: (edits: Record<string, string>) => void; isDone: boolean; onSave: (vals: Record<string, string>) => void;
 }) {
@@ -50,7 +50,7 @@ export function AgentRun({ step, automation, values, edits, onEdit, onAsk, isDon
   return (
     <div className="flex flex-col gap-4 text-[14px]">
       {step.form?.length ? (
-        <FormTable rows={step.form} values={all} onEdit={(k, v) => (automation.fields ?? []).some((f) => f.key === k) ? onEdit({ ...edits, [k]: v }) : onSave({ [k]: v })} onAsk={onAsk}
+        <FormTable rows={step.form} values={all} onEdit={(k, v) => (automation.fields ?? []).some((f) => f.key === k) ? onEdit({ ...edits, [k]: v }) : onSave({ [k]: v })} asking={asking} onShowChat={onShowChat}
           hints={Object.fromEntries((automation.fields ?? []).filter((f) => f.hint).map((f) => [f.key, f.hint!]))} />
       ) : (automation.fields ?? []).length > 0 && (
         <div className="flex flex-col gap-1">

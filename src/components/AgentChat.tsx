@@ -85,8 +85,10 @@ export function AgentChat({ guide, done, autoSend, ask, onAnswer, context, onDon
     setPending(ask);
     setMsgs((cur) => [...cur, { role: "assistant", content: ask.question }]);
   }, [ask]);
+  const yesNo = (v: string) => (/^(y|yes|yeah|yep|sure|correct)\b/i.test(v) ? "yes" : /^(n|no|nope|not)\b/i.test(v) ? "no" : null);
   const checkAnswer = (key: string, v: string) =>
-    /email/i.test(key) ? (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? null : "That doesn't look like an email address. What should I use?")
+    key.startsWith("q_") ? (yesNo(v) ? null : "Just yes or no is enough. Which is it?")
+    : /email/i.test(key) ? (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? null : "That doesn't look like an email address. What should I use?")
     : /url/i.test(key) ? (/^https?:\/\/\S+$/.test(v) ? null : "That doesn't look like a full URL (starting with https://). What should I use?")
     : null;
 
@@ -97,6 +99,13 @@ export function AgentChat({ guide, done, autoSend, ask, onAnswer, context, onDon
       const problem = checkAnswer(pending.key, v);
       setInput("");
       if (problem) { setMsgs((cur) => [...cur, { role: "user", content: v }, { role: "assistant", content: problem }]); return; }
+      if (pending.key.startsWith("q_")) {
+        const a = yesNo(v)!;
+        onAnswer?.(pending.key, a);
+        setMsgs((cur) => [...cur, { role: "user", content: v }, { role: "assistant", content: `Got it (${a}). I've updated **Before you start** to match.` }]);
+        setPending(null);
+        return;
+      }
       onAnswer?.(pending.key, v);
       setMsgs((cur) => [...cur, { role: "user", content: v }, { role: "assistant", content: `Thanks. I've added it to the table as **${pending.label}**, ready to copy. I'll reuse it in later steps.` }]);
       setPending(null);

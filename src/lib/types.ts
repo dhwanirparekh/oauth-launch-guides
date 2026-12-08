@@ -86,6 +86,13 @@ export interface Prerequisite {
   requirement: Requirement;
   condition?: string;
   evidence?: string[];
+  /** When a conditional prerequisite applies; anything not known from the setup is asked in the chat. */
+  when?: {
+    external?: boolean;
+    internal?: boolean;
+    scopes?: ("sensitive" | "restricted")[];
+    ask?: { key: string; question: string };
+  };
 }
 
 export interface TimeEstimate {

@@ -25,10 +25,12 @@ const isPlaceholder = (v: string) => /^<[^>]+>$/.test(v.trim());
  * The provider's form as a table: field label as it appears there, the value to enter, and copy/edit icons,
  * so the developer can fill it in field by field without reading prose.
  */
-export function FormTable({ rows, values, onEdit, onAsk, hints }: {
+export function FormTable({ rows, values, onEdit, asking, hints, onShowChat }: {
   rows: FormRow[]; values: Record<string, string>; onEdit?: (key: string, value: string) => void;
-  /** Ask the developer for a missing value in the Composio Agent chat. */
-  onAsk?: (row: FormRow) => void; hints?: Record<string, string>;
+  /** The key Composio Agent is asking for in the chat right now; other missing values are asked after it. */
+  asking?: string; hints?: Record<string, string>;
+  /** Bring the chat back with the open question (e.g. if it was closed). */
+  onShowChat?: () => void;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -64,11 +66,14 @@ export function FormTable({ rows, values, onEdit, onAsk, hints }: {
                     </>
                   ) : r.pick ? (
                     <span className="inline-flex items-center gap-1.5"><span className="text-faint text-[11px]">Choose</span><span className="font-medium">{v}</span></span>
-                  ) : placeholder && r.ask && onAsk ? (
+                  ) : placeholder && r.ask ? (
                     <span className="inline-flex flex-wrap items-center gap-2">
                       <span className="chip bg-warn-bg text-warn">Needed</span>
-                      <span className="text-muted">{v.slice(1, -1)}</span>
-                      <button className="link text-[12.5px]" onClick={() => onAsk(r)}>✦ Ask me</button>
+                      {asking === r.key ? (
+                        <button className="text-[12.5px] text-accent hover:underline" onClick={onShowChat}>Composio Agent is asking you in the chat</button>
+                      ) : (
+                        <span className="text-muted">{v.slice(1, -1)}</span>
+                      )}
                     </span>
                   ) : placeholder ? (
                     <span className="text-muted italic">{v.slice(1, -1)}</span>

@@ -50,6 +50,7 @@ Rules:
 - Every material claim should reference an evidence id. Evidence kind: "documented" (official docs), "inferred" (your reasoning or non-official sources), "unknown". Never use "firsthand"; you haven't tried the console.
 - Separate active developer effort from external waiting. Never imply that saving credentials equals authorization or launch readiness.
 - Owner per step: "agent" (research, drafting, generating URIs, checking configs, running test calls), "developer" (sign-in, MFA, accepting terms, business verification, entering secrets, submitting reviews), or "agent+developer".
+- Prerequisites are things the developer must have before step 1, not things the guide helps create (a Google Cloud project isn't one; a Google account is). For conditional ones, fill "when" so the app can decide from the audience and scopes, or ask.
 - Map capabilities (plain-language actions) to the provider's exact scope names, with sensitivity and approval impact. Mark capabilities that match the developer's stated intent by listing them first.
 - Fill terminology using these concept keys: ${Object.keys(CONCEPTS).join(", ")}.
 - Keep text concise and actionable. Use exact console labels only when you saw them in docs.
@@ -125,7 +126,18 @@ const SUBMIT_GUIDE: Anthropic.Beta.BetaTool = {
             type: "array",
             items: {
               type: "object",
-              properties: { item: { type: "string" }, why: { type: "string" }, requirement: req, condition: { type: "string" }, evidence: ids },
+              properties: {
+                item: { type: "string" }, why: { type: "string" }, requirement: req, condition: { type: "string" }, evidence: ids,
+                when: {
+                  type: "object",
+                  description: "For conditional items: when it applies. external = only when people outside the developer's team connect; internal = only for the developer's own team; scopes = only when the selection includes these sensitivity levels; ask = a yes/no question for anything else (e.g. 'Will you list it in the marketplace?').",
+                  properties: {
+                    external: { type: "boolean" }, internal: { type: "boolean" },
+                    scopes: { type: "array", items: { type: "string", enum: ["sensitive", "restricted"] } },
+                    ask: { type: "object", properties: { key: { type: "string", description: "Short id starting with q_" }, question: { type: "string" } }, required: ["key", "question"] },
+                  },
+                },
+              },
               required: ["item", "why", "requirement"],
             },
           },
