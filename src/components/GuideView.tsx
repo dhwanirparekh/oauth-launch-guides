@@ -240,6 +240,9 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           howTo: ["Copy the commands.", "Run them where you're signed in to " + guide.provider + ".", "Come back and confirm below."],
           result: `${st.title}: done` }
       : undefined);
+  // "Your setup" shows only what identifies the setup: the project (or, for apps without projects, the app name).
+  const setupIds = (["projectName", "projectId"].some((k) => vars[k]) ? ["projectName", "projectId"] : ["appName"])
+    .filter((k) => vars[k]).map((k) => [k, vars[k]] as const);
   const VAR_LABEL: Record<string, string> = { redirectUrl: "Redirect URL", projectName: "Project name", projectId: "Project ID", appName: "App name", googleAccount: "Google account", slackWorkspace: "Slack workspace", supportEmail: "User support email", contactEmail: "Developer contact email", testUserEmail: "Test user email", homepageUrl: "Website", privacyUrl: "Privacy policy URL", termsUrl: "Terms URL" };
   const worst = chosen.some((c) => c.sensitivity === "restricted") ? "restricted" : chosen.some((c) => c.sensitivity === "sensitive") ? "sensitive" : chosen.length ? "basic" : null;
 
@@ -950,9 +953,9 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             <span className="font-mono text-[12px]">{required.filter((s) => done.includes(s.id)).length}/{required.length} steps</span>
           </div>
           <div className="h-1.5 bg-raised rounded mb-3"><div className="h-1.5 bg-accent rounded" style={{ width: `${pct}%` }} /></div>
-          {Object.keys(vars).length > 0 && (
+          {setupIds.length > 0 && (
             <div className="flex flex-col gap-1 mb-3">
-              {Object.entries(vars).map(([k, v]) => (
+              {setupIds.map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3 text-[13px]"><span className="text-muted whitespace-nowrap">{VAR_LABEL[k] ?? k}</span><span className="font-mono text-[12px] truncate min-w-0">{v}</span></div>
               ))}
             </div>
