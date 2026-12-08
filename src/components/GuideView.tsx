@@ -9,7 +9,7 @@ import { encodeGuide, guideToMarkdown } from "@/lib/share";
 import { AppIcon, DifficultyMeter, KindBadge, ReqBadge, Section, SensBadge } from "./ui";
 import { AgentChat, type AgentRequest, type AgentStatus } from "./AgentChat";
 import { recordOpened } from "@/lib/history";
-import { AgentRun } from "./AgentRun";
+import { AgentRun, buildRun } from "./AgentRun";
 import { fill, suggestId } from "@/lib/template";
 import type { Automation } from "@/lib/types";
 
@@ -126,11 +126,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   };
 
   const markDone = (id: string) => { if (!done.includes(id)) toggleDone(id); };
-  const markDoneMany = (ids: string[]) => {
-    const next = Array.from(new Set([...done, ...ids]));
-    setDone(next);
-    localStorage.setItem(progressKey, JSON.stringify(next));
-  };
   // The step that embeds the scope mapper: where scopes are added in the provider's console.
   const scopeStep = allSteps.find((st) => st.id === scopeStepId)!;
   // Hide steps that don't apply to this audience (e.g. production review when only your team connects).
@@ -214,6 +209,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     scopesJson: JSON.stringify(scopes),
   };
   // Steps the agent can run itself: their own automation, or a generic one built from their commands.
+  // Edits to a step's prepared values (e.g. a different project ID), kept per step.
+  const [runEdits, setRunEdits] = useState<Record<string, Record<string, string>>>({});
   const automationFor = (st: Step): Automation | undefined =>
     st.automation ?? (st.agentCommands?.length && st.owner !== "developer"
       ? { open: { label: st.url ? (st.actionLabel ?? "Open console") : `Open ${guide.provider}`, url: st.url ?? guide.website ?? "#" },
@@ -641,6 +638,9 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     const n = steps.indexOf(s) + 1;
     const isScope = scopeStep?.id === s.id;
     const agentDoable = s.owner !== "developer" && !!s.agentCan;
+    const auto = automationFor(s);
+    const edits = runEdits[s.id] ?? {};
+    const run = auto ? buildRun(auto, tmplValues, edits) : undefined;
     return (
       <section id={`step-${s.id}`} className="flex flex-col gap-4">
         <div className="flex flex-wrap items-start gap-3">
@@ -650,14 +650,16 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
           </div>
           {/* The step's own actions sit beside the title: open the exact page, then mark it done. */}
           <div className="flex items-center gap-2 shrink-0">
-            {s.url && <a className="btn btn-ghost" href={s.url} target="_blank" rel="noreferrer">{s.actionLabel ?? "Open page"} ↗</a>}
+            {run ? (
+              <a className="btn btn-ghost" href={run.t(auto!.open.url)} target="_blank" rel="noreferrer">{auto!.open.label} ↗</a>
+            ) : s.url && <a className="btn btn-ghost" href={s.url} target="_blank" rel="noreferrer">{s.actionLabel ?? "Open page"} ↗</a>}
             <button onClick={() => toggleDone(s.id)} className={`btn ${isDone ? "!bg-[#22c55e]/15 !border-[#22c55e]/50 !text-[#22c55e] border" : "btn-ghost"}`}>{isDone ? "✓ Done" : "Mark done"}</button>
           </div>
         </div>
         <p className="text-[14px] leading-relaxed">{fill(s.detail, tmplValues)}<EvRefs ids={s.evidence} guide={guide} /></p>
         {/* Steps with a prepared card show its filled-in instructions instead of the generic sub-steps. */}
         {!automationFor(s) && s.substeps && s.substeps.length > 0 && (
-          <ol className="flex flex-col gap-2 text-[14px]">
+          <ol className="flex flex-col gap-3 text-[14px]">
             {s.substeps.map((x, i) => (
               <li key={i} className="flex gap-3">
                 <span className="w-5 h-5 shrink-0 mt-0.5 rounded-full bg-raised border border-line text-[11px] text-muted grid place-items-center">{i + 1}</span>
@@ -677,8 +679,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
         <div className="xl:hidden">{stepTips(s)}</div>
         {isScope && <div className="mt-1">{scopeMapper()}</div>}
         {automationFor(s) && (
-          <AgentRun key={`${s.id}-${isDone}`} step={s} automation={automationFor(s)!} values={tmplValues} isDone={isDone}
-            onSave={saveVars} onDone={(also) => { markDoneMany([s.id, ...also]); }} />
+          <AgentRun key={s.id} step={s} automation={automationFor(s)!} values={tmplValues} isDone={isDone}
+            edits={edits} onEdit={(e) => setRunEdits((p) => ({ ...p, [s.id]: e }))} onSave={saveVars} />
         )}
         <div className="flex flex-wrap items-center gap-2">
           {automationFor(s) ? null : agentDoable && s.agentCan ? (
