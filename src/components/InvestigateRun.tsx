@@ -11,7 +11,39 @@ import { GuideView } from "./GuideView";
 
 type LogItem = { kind: "status" | "note" | "search" | "fetch" | "sources" | "error"; text: string; items?: { url: string; title: string }[] };
 
-const STAGES = ["Finding the developer docs", "Reading the OAuth and scope docs", "Working out scopes and review rules", "Writing your setup steps"];
+const STAGES = ["Looking up the docs", "Making sense of it", "Simplifying it", "Writing your steps"];
+const STAGE_NOTES = [
+  "Finding the provider's official OAuth and API pages.",
+  "Reading how sign-in, scopes and app review work.",
+  "Boiling it down to the scopes and steps you actually need.",
+  "Turning it into a step-by-step guide with copy-ready values.",
+];
+
+/** A small animated picture for each stage: magnifier, gears, funnel, pencil. */
+function StageIcon({ stage }: { stage: number }) {
+  const common = { width: 34, height: 34, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  if (stage === 0) return (
+    <svg {...common}><g className="anim-scan"><circle cx="11" cy="11" r="5.5" /><path d="m15.2 15.2 4.3 4.3" /></g></svg>
+  );
+  if (stage === 1) return (
+    <svg {...common}>
+      <g className="anim-spin"><circle cx="9" cy="10" r="2.2" /><path d="M9 5.5v1.6M9 12.9v1.6M4.5 10h1.6M11.9 10h1.6M5.8 6.8l1.1 1.1M11.1 12.1l1.1 1.1M5.8 13.2l1.1-1.1M11.1 7.9l1.1-1.1" /></g>
+      <g className="anim-spin-rev"><circle cx="16.5" cy="16" r="1.6" /><path d="M16.5 12.8v1.1M16.5 18.1v1.1M13.3 16h1.1M18.6 16h1.1" /></g>
+    </svg>
+  );
+  if (stage === 2) return (
+    <svg {...common}>
+      <g className="anim-shake"><path d="M4 5h16l-6 7.5V18l-4 2v-7.5Z" /></g>
+      <circle className="anim-drop" cx="12" cy="3" r="0.9" fill="currentColor" stroke="none" />
+    </svg>
+  );
+  return (
+    <svg {...common}>
+      <path d="M4 20h9" opacity=".5" />
+      <g className="anim-scribble"><path d="M15.5 4.5a2 2 0 0 1 3 3L9 17l-3.5 1 1-3.5Z" /></g>
+    </svg>
+  );
+}
 
 export function InvestigateRun() {
   const sp = useSearchParams();
@@ -124,12 +156,15 @@ export function InvestigateRun() {
         ) : (
           <div className="flex flex-col items-center text-center py-4">
             {/* A calm loader instead of the raw log: rings ripple out while the stages tick along. */}
-            <div className="relative w-20 h-20 grid place-items-center">
+            <div className="relative w-24 h-24 grid place-items-center">
               <span className="ripple" /><span className="ripple r2" /><span className="ripple r3" />
-              <span className="relative w-11 h-11 rounded-full bg-raised border border-line-strong grid place-items-center text-accent text-[18px]">✦</span>
+              <span key={stage} className="stage-in relative w-14 h-14 rounded-full bg-raised border border-line-strong grid place-items-center text-accent"><StageIcon stage={stage} /></span>
             </div>
-            <div className="font-medium mt-5">{STAGES[stage]}…</div>
-            <div className="text-[12px] text-muted mt-1">Composio Agent is building your guide from official docs. Usually 1–3 minutes.</div>
+            <div key={`t${stage}`} className="stage-in">
+              <div className="font-medium mt-5">{STAGES[stage]}…</div>
+              <div className="text-[12.5px] text-muted mt-1">{STAGE_NOTES[stage]}</div>
+            </div>
+            <div className="text-[11.5px] text-faint mt-2">Usually 1–3 minutes.</div>
             <div className="relative w-full max-w-[320px] h-1 rounded-full bg-raised overflow-hidden mt-5"><span className="sheen" /></div>
           </div>
         )}

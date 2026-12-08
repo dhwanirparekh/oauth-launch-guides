@@ -83,3 +83,18 @@ body { font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif
 @keyframes sheen { 0% { transform: translateX(-100%) } 100% { transform: translateX(250%) } }
 .sheen { position: absolute; top: 0; bottom: 0; width: 40%; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: sheen 1.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .ripple, .sheen { animation: none } }
+/* Stage icons: a magnifier scanning, gears turning, a funnel shaking things down, a pencil writing. */
+@keyframes scan { 0%,100% { transform: translate(-5px,-2px) } 50% { transform: translate(5px,2px) } }
+@keyframes spin { to { transform: rotate(360deg) } }
+@keyframes shake { 0%,100% { transform: rotate(-8deg) } 50% { transform: rotate(8deg) } }
+@keyframes scribble { 0%,100% { transform: translate(-4px,0) rotate(-6deg) } 50% { transform: translate(4px,-2px) rotate(4deg) } }
+@keyframes drop { 0% { transform: translateY(-6px); opacity: 0 } 40% { opacity: 1 } 100% { transform: translateY(8px); opacity: 0 } }
+@keyframes stage-in { from { opacity: 0; transform: translateY(4px) } to { opacity: 1; transform: none } }
+.anim-scan { animation: scan 1.6s ease-in-out infinite }
+.anim-spin { animation: spin 3s linear infinite; transform-origin: center; transform-box: fill-box }
+.anim-spin-rev { animation: spin 3s linear infinite reverse; transform-origin: center; transform-box: fill-box }
+.anim-shake { animation: shake .9s ease-in-out infinite; transform-origin: 50% 20% }
+.anim-scribble { animation: scribble 1s ease-in-out infinite }
+.anim-drop { animation: drop 1.2s ease-in infinite }
+.stage-in { animation: stage-in .35s ease-out }
+@media (prefers-reduced-motion: reduce) { .anim-scan, .anim-spin, .anim-spin-rev, .anim-shake, .anim-scribble, .anim-drop, .stage-in { animation: none } }
