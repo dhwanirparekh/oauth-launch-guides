@@ -9,7 +9,7 @@ import { termFor, appName } from "@/lib/terms";
 import { encodeGuide, guideToMarkdown } from "@/lib/share";
 import { AppIcon, DifficultyMeter, KindBadge, Section, SensBadge } from "./ui";
 import { AgentChat, type AgentAsk, type AgentRequest, type AgentStatus } from "./AgentChat";
-import { recordOpened } from "@/lib/history";
+import { getLocal, recordOpened, saveLocal } from "@/lib/history";
 import { TOOLKITS } from "@/lib/guides/toolkits";
 import { preselect } from "@/lib/scopes";
 import { AgentRun, buildRun } from "./AgentRun";
@@ -147,6 +147,8 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const hiddenSteps = allSteps.filter((st) => st.requirement === "optional" || (internal && st.requirement !== "required" && !!st.condition && EXTERNAL_ONLY.test(st.condition)));
   // Steps that don't apply to this audience stay hidden; change "Who will connect" to see them.
   const steps = allSteps.filter((st) => !hiddenSteps.includes(st));
+  // Keep a copy of a generated guide in this browser, so My guides can reopen it even if the server no longer has it.
+  useEffect(() => { if (guide.source === "agent" && !getLocal(guide.id)) saveLocal(guide, ""); }, [guide]);
   // Remember this guide in "My guides" when it's opened, and bump it whenever progress changes.
   useEffect(() => {
     if (audience === null || !run) return;
@@ -281,9 +283,10 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
     return guide.source === "library" ? `${window.location.origin}/apps/${guide.id}` : `${window.location.origin}/g/${guide.id}`;
   }, [guide]);
 
-  const copy = async (what: "link" | "portable" | "scopes") => {
-    let text = shareUrl;
-    if (what === "portable") text = `${window.location.origin}/share#${encodeGuide(guide)}`;
+  const copy = async (what: "link" | "scopes") => {
+    // A generated guide's link also carries the guide itself after the #, so it opens anywhere, even after the
+    // server forgets it. The # part never reaches the server.
+    let text = guide.source === "agent" ? `${shareUrl}#${encodeGuide(guide)}` : shareUrl;
     if (what === "scopes") text = scopes.join("\n");
     await navigator.clipboard.writeText(text);
     setCopied(what);
@@ -947,11 +950,6 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
             <IconBtn label={copied === "link" ? "Link copied" : "Copy share link"} onClick={() => copy("link")} done={copied === "link"}>
               <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
             </IconBtn>
-            {guide.source === "agent" && (
-              <IconBtn label={copied === "portable" ? "Portable link copied" : "Copy portable link (works even if the server forgets this guide)"} onClick={() => copy("portable")} done={copied === "portable"}>
-                <path d="M21 8 12 3 3 8v8l9 5 9-5V8ZM3 8l9 5 9-5M12 13v8" />
-              </IconBtn>
-            )}
             <IconBtn label="Download as Markdown" onClick={download}>
               <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
             </IconBtn>

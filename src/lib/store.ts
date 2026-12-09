@@ -3,7 +3,7 @@ import path from "path";
 import type { Guide } from "./types";
 
 // Simple file-backed guide store. On serverless hosts this directory is ephemeral,
-// which is why every generated guide also has a portable share link (see /share).
+// which is why a generated guide's share link also carries the guide after the # (see LocalGuide).
 const DIR = process.env.GUIDE_STORE_DIR || (process.env.VERCEL ? "/tmp/guides" : path.join(process.cwd(), ".data", "guides"));
 
 const safe = (id: string) => /^[a-z0-9-]{6,80}$/.test(id);

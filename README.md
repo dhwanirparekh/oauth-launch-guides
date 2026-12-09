@@ -48,5 +48,5 @@ Without any keys, the library guides, scope picker and progress tracking still w
 - The Composio integration was built against Composio's API docs and has been checked with one real auth config. Other toolkits' auth schemes may need small fixes.
 - Provider consoles change. Meta's Instagram setup moved from "Other" to an Instagram use case, for example. Library guides were last researched on Dec 7–8, 2026, and generated guides are only as current as the docs the agent finds.
 - The agent researches and drafts, but it doesn't drive provider consoles, so every console step is manual.
-- The developer profile, progress and setup values live in browser localStorage. Generated guides are saved to a local folder, which doesn't persist on Vercel. A portable share link covers sharing.
+- The developer profile, progress and setup values live in browser localStorage. Generated guides are saved to a local folder, which doesn't persist on Vercel. The share link for a generated guide carries the guide itself, so it still opens when the server has lost it.
 - Review timelines and rejection risks come from published guidance and forums, not from real submission data.
