@@ -3,11 +3,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { AssistContext, Capability, FormRow, GlanceLine, Guide, Prerequisite, Step, StepNote } from "@/lib/types";
 
-/** Answers about the developer, reused across every guide (emails, URLs). */
-const SHARED_KEY = "olg.facts.v1";
-// Facts about the developer reused across setups. Answers about one setup (q_*) and per-app values like
-// the redirect URL stay with that setup.
-const SHARED_VARS = new Set(["supportEmail", "contactEmail", "testUserEmail", "homepageUrl", "privacyUrl", "termsUrl", "deauthUrl", "dataDeletionUrl"]);
 import { CONCEPTS } from "@/lib/types";
 import { useProfile } from "@/lib/profile";
 import { termFor, appName } from "@/lib/terms";
@@ -101,12 +96,26 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const [ownApp, setOwnApp] = useState(false);
   const [chatRequest, setChatRequest] = useState<{ n: number; step: Step; kind: "do" | "ask" | "stuck" } | undefined>();
   const [audience, setAudience] = useState<string | null>(null);
-  useEffect(() => setAudience(new URLSearchParams(window.location.search).get("audience") || localStorage.getItem("olg.audience") || ""), []);
-  // Each setup (app + who connects) keeps its own progress and values, so a new audience starts fresh.
-  const setupIdFor = (a: string) => (a ? `${guide.id}@${a.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}` : guide.id);
+  // Which run of this guide this is. Opening a guide fresh (home, library, a new investigation) starts a new run with
+  // empty answers; My guides links carry the run, so resuming keeps its values. "legacy" = saved before runs existed.
+  const [run, setRun] = useState("");
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    let r = params.get("run") || "";
+    if (!r) {
+      r = Math.random().toString(36).slice(2, 8);
+      const url = new URL(window.location.href);
+      url.searchParams.set("run", r);
+      window.history.replaceState(null, "", url);
+    }
+    setRun(r);
+    setAudience(params.get("audience") || localStorage.getItem("olg.audience") || "");
+  }, []);
+  // Each setup (app + who connects + run) keeps its own progress and values, so a new guide starts fresh.
+  const setupIdFor = (a: string) => (a ? `${guide.id}@${a.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}` : guide.id) + (run && run !== "legacy" ? `~${run}` : "");
   const setupId = setupIdFor(audience ?? "");
-  const progressKey = audience === null ? "" : `olg.progress.${setupId}`;
-  useEffect(() => { if (audience !== null) setOwnApp(localStorage.getItem(`olg.ownApp.${setupId}`) === "1" || !!localStorage.getItem(`olg.progress.${setupId}`)?.includes('"')); }, [audience, setupId]);
+  const progressKey = audience === null || !run ? "" : `olg.progress.${setupId}`;
+  useEffect(() => { if (audience !== null && run) setOwnApp(localStorage.getItem(`olg.ownApp.${setupId}`) === "1" || !!localStorage.getItem(`olg.progress.${setupId}`)?.includes('"')); }, [audience, run, setupId]);
   const chooseOwnApp = (yes: boolean) => { setOwnApp(yes); if (yes) localStorage.setItem(`olg.ownApp.${setupId}`, "1"); else localStorage.removeItem(`olg.ownApp.${setupId}`); };
 
   useEffect(() => {
@@ -140,9 +149,9 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const steps = allSteps.filter((st) => !hiddenSteps.includes(st));
   // Remember this guide in "My guides" when it's opened, and bump it whenever progress changes.
   useEffect(() => {
-    if (audience === null) return;
+    if (audience === null || !run) return;
     recordOpened({
-      id: setupId, audience, provider: guide.provider, product: guide.product, difficulty: guide.readiness.difficulty,
+      id: setupId, run, audience, provider: guide.provider, product: guide.product, difficulty: guide.readiness.difficulty,
       source: guide.source ?? "agent", href: window.location.pathname, intent: useCase, totalSteps: allSteps.length - hiddenSteps.length,
       doneSteps: allSteps.filter((st) => !hiddenSteps.includes(st) && done.includes(st.id)).length,
     });
@@ -187,11 +196,25 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
   const scopes = Array.from(new Set(chosen.flatMap((c) => c.scopes)));
   // Values the agent produced on earlier steps (e.g. the project id), reused by later steps.
   // v2: values saved before the agent run was real (simulated project ids) are dropped.
-  const varsKey = audience === null ? "" : `olg.vars.v2.${setupId}`;
+  const varsKey = audience === null || !run ? "" : `olg.vars.v2.${setupId}`;
   const [vars, setVars] = useState<Record<string, string>>({});
   // The developer's own app name from the home form, used to name projects and apps.
+  // It arrives once in the URL from the home form and is kept with this run only, so the next guide asks again.
   const [myApp, setMyApp] = useState("");
-  useEffect(() => { setMyApp(localStorage.getItem("olg.myApp") ?? ""); }, []);
+  useEffect(() => {
+    if (!varsKey) return;
+    localStorage.removeItem("olg.myApp"); // used to be one global value that pre-filled every guide
+    const key = `olg.myApp.${setupId}`;
+    const url = new URL(window.location.href);
+    const fromUrl = url.searchParams.get("myApp");
+    if (fromUrl !== null) {
+      if (fromUrl.trim()) localStorage.setItem(key, fromUrl.trim());
+      url.searchParams.delete("myApp");
+      window.history.replaceState(null, "", url);
+    }
+    setMyApp(localStorage.getItem(key) ?? "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [varsKey]);
   useEffect(() => {
     if (!varsKey) return;
     const legacy = `olg.vars.${guide.id}`;
@@ -207,19 +230,16 @@ export function GuideView({ guide, intent = "" }: { guide: Guide; intent?: strin
       } catch {}
     }
     try {
-      // Answers about the developer (emails, URLs) are shared across guides; project values are per guide.
-      const shared = Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem(SHARED_KEY) || "{}")).filter(([k]) => SHARED_VARS.has(k)));
-      setVars({ ...shared, ...JSON.parse(localStorage.getItem(varsKey) || "{}") });
+      localStorage.removeItem("olg.facts.v1"); // answers used to be shared across guides; that store is retired
+      // Every answer belongs to this run: a new guide asks again instead of reusing another guide's values.
+      setVars(JSON.parse(localStorage.getItem(varsKey) || "{}"));
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [varsKey]);
   const saveVars = (v: Record<string, string>) => {
     const next = { ...vars, ...v };
     setVars(next);
-    const own: Record<string, string> = {}; const shared: Record<string, string> = {};
-    for (const [k, val] of Object.entries(next)) (SHARED_VARS.has(k) ? shared : own)[k] = val;
-    localStorage.setItem(varsKey, JSON.stringify(own));
-    try { localStorage.setItem(SHARED_KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(SHARED_KEY) || "{}"), ...shared })); } catch {}
+    if (varsKey) localStorage.setItem(varsKey, JSON.stringify(next));
   };
   // A form value Composio Agent is asking for in the chat.
   const [chatAsk, setChatAsk] = useState<AgentAsk | undefined>();

@@ -15,9 +15,9 @@ export default function Page() {
     // Every guide you've opened, plus generated guides from before opening was tracked.
     const opened = getOpened();
     const generated = getHistory();
-    const all: Row[] = opened.map((o) => ({ ...o, doneCount: o.doneSteps ?? getProgress(o.id).length, asked: generated.find((g) => g.id === o.id)?.query }));
+    const all: Row[] = opened.map((o) => ({ ...o, doneCount: o.doneSteps ?? getProgress(o.id).length, asked: generated.find((g) => g.id === o.id.split(/[@~]/)[0])?.query }));
     for (const g of generated) {
-      if (all.some((r) => r.id === g.id)) continue;
+      if (all.some((r) => r.id.split(/[@~]/)[0] === g.id)) continue;
       all.push({ id: g.id, provider: g.provider, product: g.product, difficulty: g.difficulty, source: "agent", href: `/g/${g.id}`,
         intent: "", totalSteps: 0, lastActive: g.generatedAt, doneCount: getProgress(g.id).length, asked: g.query });
     }
@@ -28,6 +28,8 @@ export default function Page() {
     const q = new URLSearchParams();
     if (r.intent) q.set("intent", r.intent);
     if (r.audience) q.set("audience", r.audience);
+    // Resume this exact run so its saved answers come back (rows saved before runs existed use the old values).
+    q.set("run", r.run ?? "legacy");
     return q.size ? `${r.href}?${q}` : r.href;
   };
   return (

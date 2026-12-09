@@ -49,7 +49,7 @@ export function InvestigateRun() {
   const sp = useSearchParams();
   // Read once: when the guide arrives the URL is replaced with /g/<id>, and Next syncs that into
   // useSearchParams, which would otherwise blank q and show "Nothing to investigate".
-  const [{ q, intent, audience }] = useState(() => ({ q: sp.get("q") ?? "", intent: sp.get("intent") ?? "", audience: sp.get("audience") ?? "" }));
+  const [{ q, intent, audience, myApp }] = useState(() => ({ q: sp.get("q") ?? "", intent: sp.get("intent") ?? "", audience: sp.get("audience") ?? "", myApp: sp.get("myApp") ?? "" }));
   const [profile] = useProfile();
   const [log, setLog] = useState<LogItem[]>([]);
   const [guide, setGuide] = useState<Guide | null>(null);
@@ -82,7 +82,7 @@ export function InvestigateRun() {
     if (ev.type === "guide") {
       setGuide(ev.guide);
       saveLocal(ev.guide, q);
-      window.history.replaceState(null, "", `/g/${ev.guide.id}?${new URLSearchParams({ intent, ...(audience ? { audience } : {}) })}`);
+      window.history.replaceState(null, "", `/g/${ev.guide.id}?${new URLSearchParams({ intent, ...(audience ? { audience } : {}), ...(myApp ? { myApp } : {}) })}`);
       return;
     }
     if (ev.type === "error") { setError({ message: ev.message, recoverable: ev.recoverable }); return; }

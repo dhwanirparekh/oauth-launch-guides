@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { matchApp } from "@/lib/catalog";
 import { AppIcon } from "@/components/ui";
@@ -18,8 +18,8 @@ export function AgentHome() {
   const router = useRouter();
   const [app, setApp] = useState("");
   const [intent, setIntent] = useState("");
+  // Starts empty every time: the app name belongs to the guide it was typed for, not to the next one.
   const [myApp, setMyApp] = useState("");
-  useEffect(() => { setMyApp(localStorage.getItem("olg.myApp") ?? ""); }, []);
   const [audience, setAudience] = useState(AUDIENCES[2]);
   const match = app.trim() ? matchApp(app) : undefined;
 
@@ -27,10 +27,9 @@ export function AgentHome() {
     e?.preventDefault();
     if (!app.trim()) return;
     localStorage.setItem("olg.audience", audience);
-    localStorage.setItem("olg.myApp", myApp.trim());
-    const qs = new URLSearchParams({ intent, audience });
+    const qs = new URLSearchParams({ intent, audience, ...(myApp.trim() ? { myApp: myApp.trim() } : {}) });
     if (match?.guide) router.push(`/apps/${match.slug}?${qs}`);
-    else router.push(`/investigate?${new URLSearchParams({ q: app.trim(), intent, audience })}`);
+    else router.push(`/investigate?${new URLSearchParams({ q: app.trim(), intent, audience, ...(myApp.trim() ? { myApp: myApp.trim() } : {}) })}`);
   };
 
   return (
