@@ -90,10 +90,11 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
         { label: "Application type", value: "Web application", pick: true },
         { label: "Name", value: "{displayAppName} web client" },
         { label: "Authorized redirect URIs", value: "{redirectUrl}", key: "redirectUrl", ask: "Paste the redirect URL from your Composio auth config." },
+        { label: "Use this client for an AI-powered agent", value: "Checked", pick: true },
       ],
       substeps: [
         "Click Create client and fill in the fields from the table.",
-        "If the console asks whether this client is used by an AI agent, answer accurately.",
+        "Tick Use this client for an AI-powered agent: this client is only for your agent through Composio.",
         "Click Create, then copy the client ID and secret into your secret manager.",
       ],
     },
@@ -190,7 +191,13 @@ export const STEP_ACTIONS: Record<string, Record<string, StepAction>> = {
       ],
       substeps: ["In Your apps, click Create an app and fill in the fields from the table."],
     },
-    c3: { substeps: ["Open Outside Canva, then Start integrating.", "Confirm Canva REST APIs is on.", "Under Credentials, click Generate secret and store it right away."] },
+    c3: {
+      form: [
+        { label: "Integration methods: Canva REST APIs", value: "On", pick: true },
+        { label: "Integration methods: Canva MCP", value: "Off (turn on only if your agent uses Canva's MCP server)", pick: true },
+      ],
+      substeps: ["Open Outside Canva, then Start integrating.", "Set the integration methods from the table.", "Under Credentials, click Generate secret and store it right away."],
+    },
     c4: {
       detail: "Tick the scopes selected below, then add your redirect URL.",
       form: [

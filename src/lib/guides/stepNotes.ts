@@ -14,6 +14,7 @@ export const STEP_NOTES: Record<string, Record<string, StepNote[]>> = {
       r("The homepage can't be a redirect, a short link or behind a login, and the privacy policy link must match the consent screen's.", true),
     ],
     g5: [r("Asking for broader scopes than your feature needs is a top rejection reason.", true)],
+    g6: [r("'Use this client for an AI-powered agent' is a self-declaration: it grants no extra scopes and the client still needs consent and verification. Google's Workspace MCP endpoints only accept clients marked this way. If your product also has normal Google sign-in, give that its own client.")],
     g7: [r("Unverified apps are capped at 100 users over the project's lifetime, and the cap can't be reset. Don't use it up on broad beta testing.")],
     g8: [b("Brand verification needs your domain verified in Google Search Console first.", true), w("Brand verification: ~2–3 business days.", true)],
     g9: [
